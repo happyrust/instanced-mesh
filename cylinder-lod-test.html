@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cylinder LOD Test - InstancedMesh2</title>
+  <style>
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .info {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      z-index: 1000;
+      max-width: 400px;
+      line-height: 1.6;
+    }
+
+    .info h3 {
+      margin: 0 0 10px 0;
+      color: #ff6600;
+      font-size: 16px;
+    }
+
+    .info .highlight {
+      color: #ffcc00;
+      font-weight: bold;
+    }
+
+    .info ul {
+      margin: 5px 0;
+      padding-left: 20px;
+    }
+
+    .info li {
+      margin: 3px 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="info">
+    <h3>🔬 Cylinder LOD Test</h3>
+    <div>
+      <strong>Purpose:</strong> Test LOD performance with massive instances above building model
+    </div>
+    <div style="margin-top: 10px;">
+      <strong>Controls:</strong>
+      <ul>
+        <li><span class="highlight">Mouse Drag</span>: Rotate view</li>
+        <li><span class="highlight">Mouse Wheel</span>: Zoom in/out</li>
+        <li><span class="highlight">Right Click</span>: Pan</li>
+        <li><span class="highlight">GUI Panel</span>: Adjust settings →</li>
+      </ul>
+    </div>
+    <div style="margin-top: 10px; font-size: 11px; color: #aaa;">
+      Watch the LOD counts change as you move closer/farther
+    </div>
+  </div>
+  <script type="module" src="./examples/cylinder-lod-test.ts"></script>
+</body>
+
+</html>
+
