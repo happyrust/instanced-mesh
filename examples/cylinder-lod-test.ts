@@ -147,9 +147,27 @@ const cylinderGeoVeryLow = new CylinderGeometry(
   1
 );
 
-// 创建材质
-const cylinderMaterial = new MeshStandardMaterial({
-  color: 0xff6600,
+// 创建不同颜色的材质用于区分 LOD 级别
+const materialHigh = new MeshStandardMaterial({
+  color: 0xff0000, // 红色 - LOD0 高细节
+  roughness: 0.7,
+  metalness: 0.3
+});
+
+const materialMid = new MeshStandardMaterial({
+  color: 0xff9900, // 橙色 - LOD1 中细节
+  roughness: 0.7,
+  metalness: 0.3
+});
+
+const materialLow = new MeshStandardMaterial({
+  color: 0xffff00, // 黄色 - LOD2 低细节
+  roughness: 0.7,
+  metalness: 0.3
+});
+
+const materialVeryLow = new MeshStandardMaterial({
+  color: 0x00ff00, // 绿色 - LOD3 极低细节
   roughness: 0.7,
   metalness: 0.3
 });
@@ -157,7 +175,7 @@ const cylinderMaterial = new MeshStandardMaterial({
 // 创建 InstancedMesh2 并添加 LOD
 const cylinders = new InstancedMesh2(
   cylinderGeoHigh,
-  cylinderMaterial,
+  materialHigh,
   {
     capacity: config.maxCylinderCount,
     createEntities: true,
@@ -165,10 +183,10 @@ const cylinders = new InstancedMesh2(
   }
 );
 
-// 添加 LOD 级别
-cylinders.addLOD(cylinderGeoMid, cylinderMaterial, config.lodDistance1);
-cylinders.addLOD(cylinderGeoLow, cylinderMaterial, config.lodDistance2);
-cylinders.addLOD(cylinderGeoVeryLow, cylinderMaterial, config.lodDistance3);
+// 添加 LOD 级别，每个级别使用不同颜色
+cylinders.addLOD(cylinderGeoMid, materialMid, config.lodDistance1);
+cylinders.addLOD(cylinderGeoLow, materialLow, config.lodDistance2);
+cylinders.addLOD(cylinderGeoVeryLow, materialVeryLow, config.lodDistance3);
 
 cylinders.castShadow = true;
 cylinders.receiveShadow = false;
@@ -202,8 +220,8 @@ function addCylinders(count: number): void {
     const scale = 0.5 + Math.random() * 1.5;
     obj.scale.set(scale, scale, scale);
 
-    // 随机颜色
-    obj.color = `hsl(${Math.random() * 60 + 10}, 80%, 50%)`; // 橙红色系
+    // 不设置随机颜色，使用材质颜色来区分 LOD 级别
+    // LOD0 = 红色, LOD1 = 橙色, LOD2 = 黄色, LOD3 = 绿色
 
     obj.updateMatrix();
   });
