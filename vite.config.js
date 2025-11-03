@@ -6,6 +6,12 @@ import glsl from 'vite-plugin-glsl';
 
 export default defineConfig(({ command }) => ({
   publicDir: command === 'build' ? false : 'public',
+  // 配置静态资源服务器，允许访问 models 目录
+  server: {
+    fs: {
+      allow: ['..']
+    }
+  },
   resolve: {
     alias: {
       '@three.ez/instanced-mesh': resolve(__dirname, 'src/index.ts')
