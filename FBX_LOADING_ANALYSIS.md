@@ -334,3 +334,4 @@ if (Array.isArray(mesh.material)) {
 3. 使用 `InstancedMesh2` 创建大量实例
 
 
+

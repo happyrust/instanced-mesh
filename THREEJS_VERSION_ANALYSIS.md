@@ -172,3 +172,4 @@ this._utils ??= new WebGLUtils(gl, renderer.extensions, renderer.capabilities);
 **结论**：项目使用的是**相对较新但非最新**的 Three.js 版本。实际安装的 `0.181.0` 是一个稳定的较新版本，虽然不是绝对最新，但已经包含了所有必要的现代特性。由于使用 peer dependency 且最低要求为 r159，用户可以自由选择使用最新版本的 Three.js。
 
 
+

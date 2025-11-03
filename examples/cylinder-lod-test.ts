@@ -177,22 +177,20 @@ cylinders.receiveShadow = false;
 cylinders.perObjectFrustumCulled = false;
 
 // 添加初始实例的函数
-function addCylinders(count: number) {
+function addCylinders(count: number): void {
   // 清除现有实例
   cylinders.clearInstances();
 
-  console.log(`Adding ${count} cylinder instances...`);
+  console.log(`Adding ${count} cylinder instances inside building...`);
 
-  // 在建筑包围盒上方添加圆柱体
+  // 在建筑包围盒内部添加圆柱体
   cylinders.addInstances(count, (obj, index) => {
     if (!obj) return;
 
-    // 在建筑包围盒的 XZ 平面内随机分布
+    // 在建筑包围盒内随机分布（XYZ 都在包围盒范围内）
     const x = buildingBBox.min.x + Math.random() * buildingSize.x;
+    const y = buildingBBox.min.y + Math.random() * buildingSize.y; // Y 在建筑内部
     const z = buildingBBox.min.z + Math.random() * buildingSize.z;
-
-    // Y 坐标在建筑上方（建筑顶部到顶部+建筑高度的范围）
-    const y = buildingBBox.max.y + Math.random() * buildingSize.y;
 
     obj.position.set(x, y, z);
 
@@ -402,4 +400,3 @@ console.log('  - Mouse: Rotate, Zoom, Pan');
 console.log('  - GUI: Adjust cylinder count, LOD distances');
 console.log('  - Watch LOD counts change as you move camera');
 console.log('========================');
-
