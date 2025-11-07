@@ -367,22 +367,22 @@ class AiosInstancedPrepackLoader {
 
     // 选择主要 noun 来确定颜色
     const primaryNoun = geometryEntry.nouns[0] || 'UNKNOWN';
-    const color = getColorForNoun(primaryNoun);
 
-    // 创建材质
+    // 创建材质 - 使用白色基础色，完全依赖实例颜色
     const material = new MeshStandardMaterial({
-      color,
+      color: 0xffffff,  // 白色基础，不影响实例颜色
       metalness: 0.3,
       roughness: 0.7,
     });
 
-    // 创建 InstancedMesh2
+    // 创建 InstancedMesh2 - 启用实例颜色
     const instancedMesh = new InstancedMesh2(
       geometry,
       material,
       {
         capacity: instances.length,
         createEntities: false,
+        instancingColor: true,  // ✅ 启用实例颜色支持
       }
     );
 
@@ -392,6 +392,11 @@ class AiosInstancedPrepackLoader {
     // 手动设置每个实例的矩阵和颜色
     const manifest = this.getInstanceManifest();
     const colorTable = manifest?.colors || [];
+    
+    if (this.verbose && instances.length > 0) {
+      console.log(`   - 颜色调色板: ${colorTable.length} 种颜色`);
+      console.log(`   - 第一个实例 color_index=${instances[0].color_index}`);
+    }
     
     for (let index = 0; index < instances.length; index++) {
       const instance = instances[index];
@@ -425,6 +430,10 @@ class AiosInstancedPrepackLoader {
       if (colorIndex !== undefined && colorIndex < colorTable.length) {
         const instanceColor = new Color().fromArray(colorTable[colorIndex]);
         instancedMesh.setColorAt?.(index, instanceColor);
+        
+        if (this.verbose && index < 3) {
+          console.log(`   - 实例 ${index}: color_index=${colorIndex} → RGB(${colorTable[colorIndex].join(', ')})`);
+        }
       }
     }
 
