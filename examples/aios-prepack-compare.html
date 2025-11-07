@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIOS Prepack vs GLB Comparison</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    #container {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .viewport {
+      flex: 1;
+      position: relative;
+      border-right: 2px solid #333;
+    }
+
+    .viewport:last-child {
+      border-right: none;
+    }
+
+    .label {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 5px;
+      font-size: 16px;
+      font-weight: bold;
+      z-index: 100;
+    }
+
+    .stats {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      border-radius: 5px;
+      font-size: 12px;
+      z-index: 100;
+    }
+
+    .stats div {
+      margin: 2px 0;
+    }
+
+    #loading {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 30px;
+      border-radius: 10px;
+      font-size: 18px;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">加载中...</div>
+  <div id="container">
+    <div class="viewport" id="viewport-prepack">
+      <div class="label">Instanced Prepack</div>
+      <div class="stats" id="stats-prepack"></div>
+    </div>
+    <div class="viewport" id="viewport-glb">
+      <div class="label">Original GLB</div>
+      <div class="stats" id="stats-glb"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Main, PerspectiveCameraAuto } from '@three.ez/main';
+    import {
+      AmbientLight,
+      Box3,
+      BufferGeometry,
+      Color,
+      DirectionalLight,
+      Fog,
+      Matrix4,
+      Mesh,
+      MeshStandardMaterial,
+      PlaneGeometry,
+      Scene,
+      Vector3
+    } from 'three';
+    import { GLTFLoader, OrbitControls } from 'three/examples/jsm/Addons.js';
+    import { InstancedMesh2 } from '../src/index.js';
+
+    const loadingEl = document.getElementById('loading');
+
+    // 创建两个场景
+    async function createComparison() {
+      // ========== 左侧: Instanced Prepack ==========
+      const mainLeft = new Main();
+      mainLeft.renderer.shadowMap.enabled = true;
+      const cameraLeft = new PerspectiveCameraAuto(50, 0.1, 5000);
+      const sceneLeft = new Scene();
+      sceneLeft.fog = new Fog(0x87ceeb, 500, 3000);
+
+      const viewportLeft = document.getElementById('viewport-prepack');
+      viewportLeft.appendChild(mainLeft.renderer.domElement);
+      mainLeft.renderer.domElement.style.width = '100%';
+      mainLeft.renderer.domElement.style.height = '100%';
+
+      mainLeft.createView({ scene: sceneLeft, camera: cameraLeft, enabled: false, backgroundColor: 0x87ceeb });
+
+      const controlsLeft = new OrbitControls(cameraLeft, mainLeft.renderer.domElement);
+      controlsLeft.enableDamping = true;
+      controlsLeft.dampingFactor = 0.05;
+
+      // 添加灯光
+      const ambientLightLeft = new AmbientLight(0xffffff, 0.6);
+      const directionalLightLeft = new DirectionalLight(0xffffff, 0.8);
+      directionalLightLeft.position.set(100, 200, 100);
+      directionalLightLeft.castShadow = true;
+      sceneLeft.add(ambientLightLeft, directionalLightLeft);
+
+      // ========== 右侧: Original GLB ==========
+      const mainRight = new Main();
+      mainRight.renderer.shadowMap.enabled = true;
+      const cameraRight = new PerspectiveCameraAuto(50, 0.1, 5000);
+      const sceneRight = new Scene();
+      sceneRight.fog = new Fog(0x87ceeb, 500, 3000);
+
+      const viewportRight = document.getElementById('viewport-glb');
+      viewportRight.appendChild(mainRight.renderer.domElement);
+      mainRight.renderer.domElement.style.width = '100%';
+      mainRight.renderer.domElement.style.height = '100%';
+
+      mainRight.createView({ scene: sceneRight, camera: cameraRight, enabled: false, backgroundColor: 0x87ceeb });
+
+      const controlsRight = new OrbitControls(cameraRight, mainRight.renderer.domElement);
+      controlsRight.enableDamping = true;
+      controlsRight.dampingFactor = 0.05;
+
+      // 添加灯光
+      const ambientLightRight = new AmbientLight(0xffffff, 0.6);
+      const directionalLightRight = new DirectionalLight(0xffffff, 0.8);
+      directionalLightRight.position.set(100, 200, 100);
+      directionalLightRight.castShadow = true;
+      sceneRight.add(ambientLightRight, directionalLightRight);
+
+      // ========== 加载数据 ==========
+      const loader = new GLTFLoader();
+
+      try {
+        // 加载 Instanced Prepack (从 manifest)
+        loadingEl.textContent = '加载 Instanced Prepack...';
+        const manifestUrl = '/bundles/21491_18946/manifest.json';
+        const baseUrl = '/bundles/21491_18946/';
+        
+        const manifestResp = await fetch(manifestUrl);
+        const manifest = await manifestResp.json();
+        
+        const geometryGlbUrl = baseUrl + manifest.geometry_asset;
+        const geometryGltf = await loader.loadAsync(geometryGlbUrl);
+        
+        // 提取几何体并添加到场景
+        let instanceCount = 0;
+        let triangleCount = 0;
+        geometryGltf.scene.traverse((child) => {
+          if (child instanceof Mesh) {
+            sceneLeft.add(child.clone());
+            instanceCount++;
+            if (child.geometry.index) {
+              triangleCount += child.geometry.index.count / 3;
+            }
+          }
+        });
+
+        // 加载原始 GLB
+        loadingEl.textContent = '加载原始 GLB...';
+        const glbUrl = '/Volumes/DPC/work/plant-code/gen-model-fork/output/火车卸车鹤管_B1.glb';
+        const glbGltf = await loader.loadAsync(glbUrl);
+        
+        let glbInstanceCount = 0;
+        let glbTriangleCount = 0;
+        glbGltf.scene.traverse((child) => {
+          if (child instanceof Mesh) {
+            glbInstanceCount++;
+            if (child.geometry.index) {
+              glbTriangleCount += child.geometry.index.count / 3;
+            }
+          }
+        });
+        
+        sceneRight.add(glbGltf.scene);
+
+        // 计算包围盒并设置相机
+        const bboxLeft = new Box3().setFromObject(sceneLeft);
+        const bboxRight = new Box3().setFromObject(sceneRight);
+
+        const fitCamera = (bbox, camera, controls) => {
+          if (bbox.isEmpty()) return;
+          
+          const size = new Vector3();
+          const center = new Vector3();
+          bbox.getSize(size);
+          bbox.getCenter(center);
+
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const distance = maxDim * 2;
+
+          camera.position.set(center.x + distance, center.y + distance * 0.7, center.z + distance);
+          camera.lookAt(center);
+          controls.target.copy(center);
+          controls.update();
+
+          return { size, center };
+        };
+
+        const leftInfo = fitCamera(bboxLeft, cameraLeft, controlsLeft);
+        const rightInfo = fitCamera(bboxRight, cameraRight, controlsRight);
+
+        // 显示统计信息
+        if (leftInfo) {
+          document.getElementById('stats-prepack').innerHTML = `
+            <div>Meshes: ${instanceCount}</div>
+            <div>Triangles: ${Math.floor(triangleCount).toLocaleString()}</div>
+            <div>Size: ${leftInfo.size.x.toFixed(1)} x ${leftInfo.size.y.toFixed(1)} x ${leftInfo.size.z.toFixed(1)}</div>
+            <div>Center: ${leftInfo.center.x.toFixed(1)}, ${leftInfo.center.y.toFixed(1)}, ${leftInfo.center.z.toFixed(1)}</div>
+          `;
+        }
+
+        if (rightInfo) {
+          document.getElementById('stats-glb').innerHTML = `
+            <div>Meshes: ${glbInstanceCount}</div>
+            <div>Triangles: ${Math.floor(glbTriangleCount).toLocaleString()}</div>
+            <div>Size: ${rightInfo.size.x.toFixed(1)} x ${rightInfo.size.y.toFixed(1)} x ${rightInfo.size.z.toFixed(1)}</div>
+            <div>Center: ${rightInfo.center.x.toFixed(1)}, ${rightInfo.center.y.toFixed(1)}, ${rightInfo.center.z.toFixed(1)}</div>
+          `;
+        }
+
+        loadingEl.style.display = 'none';
+
+        // 同步控制器
+        const syncControls = () => {
+          controlsRight.target.copy(controlsLeft.target);
+          cameraRight.position.copy(cameraLeft.position);
+          cameraRight.rotation.copy(cameraLeft.rotation);
+          controlsRight.update();
+        };
+
+        controlsLeft.addEventListener('change', syncControls);
+
+        // 动画循环
+        sceneLeft.on('animate', () => {
+          controlsLeft.update();
+          controlsRight.update();
+        });
+
+        sceneRight.on('animate', () => {
+          controlsRight.update();
+        });
+
+      } catch (error) {
+        console.error('加载失败:', error);
+        loadingEl.textContent = '加载失败: ' + error.message;
+      }
+    }
+
+    createComparison();
+  </script>
+</body>
+</html>
+

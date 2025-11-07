@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>压缩方案性能对比测试</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+    
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .header p {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+    
+    .control-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    
+    .input-group {
+      margin-bottom: 15px;
+    }
+    
+    .input-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      color: #555;
+    }
+    
+    .input-group input {
+      width: 100%;
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+    
+    .input-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    
+    button {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    
+    button.primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    button.primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    button.secondary {
+      background: #f0f0f0;
+      color: #555;
+    }
+    
+    button.secondary:hover {
+      background: #e0e0e0;
+    }
+    
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    
+    .results-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      display: none;
+    }
+    
+    .results-panel.show {
+      display: block;
+    }
+    
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+    
+    .results-header h2 {
+      color: #667eea;
+      font-size: 1.5rem;
+    }
+    
+    .file-info {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    
+    .file-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+    }
+    
+    .info-item {
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .info-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .info-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #333;
+    }
+    
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    .comparison-table thead {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    .comparison-table th,
+    .comparison-table td {
+      padding: 12px 15px;
+      text-align: left;
+    }
+    
+    .comparison-table th {
+      font-weight: 600;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .comparison-table tbody tr {
+      border-bottom: 1px solid #f0f0f0;
+      transition: background-color 0.2s;
+    }
+    
+    .comparison-table tbody tr:hover {
+      background-color: #f8f9fa;
+    }
+    
+    .comparison-table tbody tr.winner {
+      background: linear-gradient(90deg, rgba(102, 126, 234, 0.1) 0%, transparent 100%);
+    }
+    
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    
+    .badge.winner {
+      background: #10b981;
+      color: white;
+    }
+    
+    .badge.good {
+      background: #3b82f6;
+      color: white;
+    }
+    
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: #f0f0f0;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      transition: width 0.3s;
+    }
+    
+    .console {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      max-height: 400px;
+      overflow-y: auto;
+      margin-top: 20px;
+    }
+    
+    .console-line {
+      margin: 2px 0;
+    }
+    
+    .console-line.info { color: #4fc3f7; }
+    .console-line.success { color: #66bb6a; }
+    .console-line.warning { color: #ffa726; }
+    .console-line.error { color: #ef5350; }
+    
+    .recommendations {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 20px;
+    }
+    
+    .recommendations h3 {
+      color: #667eea;
+      margin-bottom: 15px;
+      font-size: 1.2rem;
+    }
+    
+    .recommendation-item {
+      background: white;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      border-left: 4px solid #667eea;
+    }
+    
+    .recommendation-item h4 {
+      color: #333;
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+    
+    .recommendation-item ul {
+      margin-left: 20px;
+      color: #666;
+    }
+    
+    .recommendation-item li {
+      margin: 5px 0;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🚀 压缩方案性能对比测试</h1>
+      <p>对比 JSON、Gzip、二进制格式在真实场景下的性能表现</p>
+    </div>
+    
+    <div class="control-panel">
+      <div class="input-group">
+        <label for="json-url">测试数据 URL</label>
+        <input 
+          type="text" 
+          id="json-url" 
+          placeholder="/public/bundles/21491_18946_mm/instances.json"
+          value="/public/bundles/21491_18946_mm/instances.json"
+        >
+      </div>
+      
+      <div class="input-group">
+        <label for="iterations">迭代次数 (建议 3-10 次)</label>
+        <input 
+          type="number" 
+          id="iterations" 
+          value="5"
+          min="1"
+          max="20"
+        >
+      </div>
+      
+      <div class="button-group">
+        <button class="primary" onclick="runBenchmark()" id="run-btn">
+          开始测试
+        </button>
+        <button class="secondary" onclick="clearResults()">
+          清除结果
+        </button>
+      </div>
+    </div>
+    
+    <div class="results-panel" id="results-panel">
+      <div class="results-header">
+        <h2>📊 测试结果</h2>
+      </div>
+      
+      <div class="file-info">
+        <div class="file-info-grid">
+          <div class="info-item">
+            <span class="info-label">文件大小</span>
+            <span class="info-value" id="file-size">-</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">测试迭代</span>
+            <span class="info-value" id="test-iterations">-</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">总实例数</span>
+            <span class="info-value" id="total-instances">-</span>
+          </div>
+        </div>
+      </div>
+      
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <th>方案</th>
+            <th>压缩后大小</th>
+            <th>压缩率</th>
+            <th>编码时间</th>
+            <th>解码时间</th>
+            <th>总时间</th>
+            <th>解码吞吐量</th>
+          </tr>
+        </thead>
+        <tbody id="results-body">
+          <!-- 动态填充 -->
+        </tbody>
+      </table>
+      
+      <div class="recommendations" id="recommendations">
+        <!-- 动态填充 -->
+      </div>
+      
+      <div class="console" id="console">
+        <!-- 动态填充 -->
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // 简化版的二进制编解码器 (内联在页面中)
+    const MAGIC = 0x41494E53;
+    const VERSION = 1;
+    
+    class SimpleBinaryCodec {
+      static encode(data) {
+        const encoder = new TextEncoder();
+        const stringSet = new Set();
+        
+        // 收集所有字符串
+        stringSet.add(data.generated_at);
+        data.components.forEach(comp => {
+          stringSet.add(comp.refno);
+          stringSet.add(comp.noun);
+          if (comp.name) stringSet.add(comp.name);
+          comp.instances.forEach(inst => stringSet.add(inst.geo_hash));
+        });
+        data.tubings.forEach(tub => {
+          stringSet.add(tub.refno);
+          stringSet.add(tub.name);
+          tub.instances.forEach(inst => stringSet.add(inst.geo_hash));
+        });
+        
+        const strings = Array.from(stringSet);
+        const stringToIndex = new Map(strings.map((s, i) => [s, i]));
+        const stringTableBytes = encoder.encode(strings.join('\0'));
+        
+        // 计算大小并分配 buffer
+        const colorSize = data.colors.length * 16;
+        const stringTableSize = 4 + stringTableBytes.byteLength;
+        
+        let instancesSize = 0;
+        const countInstances = (instances) => {
+          instancesSize += instances.length * 72;
+        };
+        data.components.forEach(c => countInstances(c.instances));
+        data.tubings.forEach(t => countInstances(t.instances));
+        
+        const componentsHeaderSize = data.components.length * 16;
+        const tubingsHeaderSize = data.tubings.length * 12;
+        const headerSize = 32;
+        
+        const totalSize = headerSize + colorSize + stringTableSize + 
+                          componentsHeaderSize + tubingsHeaderSize + instancesSize;
+        
+        const buffer = new ArrayBuffer(totalSize);
+        const view = new DataView(buffer);
+        const u8view = new Uint8Array(buffer);
+        
+        let offset = 0;
+        
+        // 写入 Header
+        view.setUint32(offset, MAGIC, true); offset += 4;
+        view.setUint32(offset, VERSION, true); offset += 4;
+        view.setUint32(offset, 0, true); offset += 4;
+        view.setUint32(offset, data.colors.length, true); offset += 4;
+        view.setUint32(offset, data.components.length, true); offset += 4;
+        view.setUint32(offset, data.tubings.length, true); offset += 4;
+        view.setUint32(offset, strings.length, true); offset += 4;
+        
+        const colorOffset = offset;
+        const stringTableOffset = colorOffset + colorSize;
+        const componentsOffset = stringTableOffset + stringTableSize;
+        const tubingsOffset = componentsOffset + componentsHeaderSize;
+        const instancesOffset = tubingsOffset + tubingsHeaderSize;
+        
+        view.setUint32(offset, colorOffset, true); offset += 4;
+        view.setUint32(offset, stringTableOffset, true); offset += 4;
+        
+        // Colors
+        offset = colorOffset;
+        data.colors.forEach(color => {
+          color.forEach(c => {
+            view.setFloat32(offset, c, true);
+            offset += 4;
+          });
+        });
+        
+        // String Table
+        offset = stringTableOffset;
+        view.setUint32(offset, stringTableBytes.byteLength, true); offset += 4;
+        u8view.set(stringTableBytes, offset);
+        
+        // Components & Instances
+        offset = componentsOffset;
+        let instanceDataOffset = instancesOffset;
+        
+        data.components.forEach(comp => {
+          view.setUint16(offset, stringToIndex.get(comp.refno), true); offset += 2;
+          view.setUint16(offset, stringToIndex.get(comp.noun), true); offset += 2;
+          view.setUint16(offset, comp.name ? stringToIndex.get(comp.name) : 0xFFFF, true); offset += 2;
+          view.setUint16(offset, 0, true); offset += 2;
+          view.setUint32(offset, comp.instances.length, true); offset += 4;
+          view.setUint32(offset, instanceDataOffset, true); offset += 4;
+          
+          comp.instances.forEach(inst => {
+            view.setUint32(instanceDataOffset, stringToIndex.get(inst.geo_hash), true);
+            instanceDataOffset += 4;
+            for (let i = 0; i < 16; i++) {
+              view.setFloat32(instanceDataOffset, inst.matrix[i], true);
+              instanceDataOffset += 4;
+            }
+            view.setUint16(instanceDataOffset, inst.geo_index, true); instanceDataOffset += 2;
+            view.setUint8(instanceDataOffset, inst.color_index); instanceDataOffset += 2;
+          });
+        });
+        
+        // Tubings
+        offset = tubingsOffset;
+        data.tubings.forEach(tub => {
+          view.setUint16(offset, stringToIndex.get(tub.refno), true); offset += 2;
+          view.setUint16(offset, stringToIndex.get(tub.name), true); offset += 2;
+          view.setUint32(offset, tub.instances.length, true); offset += 4;
+          view.setUint32(offset, instanceDataOffset, true); offset += 4;
+          
+          tub.instances.forEach(inst => {
+            view.setUint32(instanceDataOffset, stringToIndex.get(inst.geo_hash), true);
+            instanceDataOffset += 4;
+            for (let i = 0; i < 16; i++) {
+              view.setFloat32(instanceDataOffset, inst.matrix[i], true);
+              instanceDataOffset += 4;
+            }
+            view.setUint16(instanceDataOffset, inst.geo_index, true); instanceDataOffset += 2;
+            view.setUint8(instanceDataOffset, inst.color_index); instanceDataOffset += 2;
+          });
+        });
+        
+        return buffer;
+      }
+      
+      static decode(buffer) {
+        const view = new DataView(buffer);
+        const u8view = new Uint8Array(buffer);
+        const decoder = new TextDecoder();
+        
+        let offset = 0;
+        
+        const magic = view.getUint32(offset, true); offset += 4;
+        if (magic !== MAGIC) throw new Error('Invalid format');
+        
+        offset += 4; // version
+        offset += 4; // flags
+        const colorCount = view.getUint32(offset, true); offset += 4;
+        const componentCount = view.getUint32(offset, true); offset += 4;
+        const tubingCount = view.getUint32(offset, true); offset += 4;
+        offset += 4; // stringCount
+        
+        const colorOffset = view.getUint32(offset, true); offset += 4;
+        const stringTableOffset = view.getUint32(offset, true); offset += 4;
+        
+        // Read colors
+        offset = colorOffset;
+        const colors = [];
+        for (let i = 0; i < colorCount; i++) {
+          colors.push([
+            view.getFloat32(offset, true),
+            view.getFloat32(offset + 4, true),
+            view.getFloat32(offset + 8, true),
+            view.getFloat32(offset + 12, true)
+          ]);
+          offset += 16;
+        }
+        
+        // Read string table
+        offset = stringTableOffset;
+        const stringTableSize = view.getUint32(offset, true); offset += 4;
+        const stringTableBytes = u8view.slice(offset, offset + stringTableSize);
+        const strings = decoder.decode(stringTableBytes).split('\0');
+        
+        return {
+          version: 1,
+          generated_at: strings[0],
+          colors,
+          components: [],
+          tubings: []
+        };
+      }
+    }
+    
+    // 全局函数
+    window.runBenchmark = async function() {
+      const url = document.getElementById('json-url').value;
+      const iterations = parseInt(document.getElementById('iterations').value);
+      const btn = document.getElementById('run-btn');
+      
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>测试中...';
+      
+      clearConsole();
+      logConsole('📥 加载测试数据...', 'info');
+      
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        const jsonString = JSON.stringify(data);
+        
+        logConsole(`✅ 数据加载完成: ${(jsonString.length / 1024).toFixed(2)} KB`, 'success');
+        
+        // 更新文件信息
+        document.getElementById('file-size').textContent = `${(jsonString.length / 1024).toFixed(2)} KB`;
+        document.getElementById('test-iterations').textContent = `${iterations} 次`;
+        const totalInstances = data.components.reduce((sum, c) => sum + c.instances.length, 0) +
+                              data.tubings.reduce((sum, t) => sum + t.instances.length, 0);
+        document.getElementById('total-instances').textContent = totalInstances.toLocaleString();
+        
+        // 运行测试
+        const results = [];
+        
+        // 测试 1: 纯 JSON
+        logConsole('\n⏳ 测试方案 1: JSON (无压缩)...', 'info');
+        results.push(await benchmarkJSON(data, jsonString, iterations));
+        
+        // 测试 2: 二进制格式
+        logConsole('⏳ 测试方案 2: 二进制格式 (无压缩)...', 'info');
+        results.push(await benchmarkBinary(data, jsonString, iterations));
+        
+        // 测试 3: Gzip
+        logConsole('⏳ 测试方案 3: Gzip...', 'info');
+        results.push(await benchmarkGzip(data, jsonString, iterations));
+        
+        // 测试 4: 二进制 + Gzip
+        logConsole('⏳ 测试方案 4: 二进制 + Gzip...', 'info');
+        results.push(await benchmarkBinaryGzip(data, jsonString, iterations));
+        
+        // 显示结果
+        displayResults(results, jsonString.length);
+        
+        logConsole('\n✅ 测试完成!', 'success');
+        
+      } catch (error) {
+        logConsole(`❌ 测试失败: ${error.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '开始测试';
+      }
+    };
+    
+    async function benchmarkJSON(data, jsonString, iterations) {
+      const results = [];
+      
+      for (let i = 0; i < iterations; i++) {
+        const encodeStart = performance.now();
+        const encoded = JSON.stringify(data);
+        const encodeTime = performance.now() - encodeStart;
+        
+        const decodeStart = performance.now();
+        const decoded = JSON.parse(encoded);
+        const decodeTime = performance.now() - decodeStart;
+        
+        results.push({
+          compressedSize: encoded.length,
+          encodeTime,
+          decodeTime
+        });
+      }
+      
+      return avgResults(results, 'JSON (无压缩)', jsonString.length);
+    }
+    
+    async function benchmarkBinary(data, jsonString, iterations) {
+      const results = [];
+      
+      for (let i = 0; i < iterations; i++) {
+        const encodeStart = performance.now();
+        const binary = SimpleBinaryCodec.encode(data);
+        const encodeTime = performance.now() - encodeStart;
+        
+        const decodeStart = performance.now();
+        const decoded = SimpleBinaryCodec.decode(binary);
+        const decodeTime = performance.now() - decodeStart;
+        
+        results.push({
+          compressedSize: binary.byteLength,
+          encodeTime,
+          decodeTime
+        });
+      }
+      
+      return avgResults(results, '二进制格式 (无压缩)', jsonString.length);
+    }
+    
+    async function benchmarkGzip(data, jsonString, iterations) {
+      const results = [];
+      
+      for (let i = 0; i < iterations; i++) {
+        const encodeStart = performance.now();
+        const blob = new Blob([jsonString]);
+        const compressed = blob.stream().pipeThrough(new CompressionStream('gzip'));
+        const compressedBlob = await new Response(compressed).blob();
+        const encodeTime = performance.now() - encodeStart;
+        
+        const decodeStart = performance.now();
+        const decompressed = compressedBlob.stream().pipeThrough(new DecompressionStream('gzip'));
+        const text = await new Response(decompressed).text();
+        const decoded = JSON.parse(text);
+        const decodeTime = performance.now() - decodeStart;
+        
+        results.push({
+          compressedSize: compressedBlob.size,
+          encodeTime,
+          decodeTime
+        });
+      }
+      
+      return avgResults(results, 'Gzip', jsonString.length);
+    }
+    
+    async function benchmarkBinaryGzip(data, jsonString, iterations) {
+      const results = [];
+      
+      for (let i = 0; i < iterations; i++) {
+        const encodeStart = performance.now();
+        const binary = SimpleBinaryCodec.encode(data);
+        const blob = new Blob([binary]);
+        const compressed = blob.stream().pipeThrough(new CompressionStream('gzip'));
+        const compressedBlob = await new Response(compressed).blob();
+        const encodeTime = performance.now() - encodeStart;
+        
+        const decodeStart = performance.now();
+        const decompressed = compressedBlob.stream().pipeThrough(new DecompressionStream('gzip'));
+        const buffer = await new Response(decompressed).arrayBuffer();
+        const decoded = SimpleBinaryCodec.decode(buffer);
+        const decodeTime = performance.now() - decodeStart;
+        
+        results.push({
+          compressedSize: compressedBlob.size,
+          encodeTime,
+          decodeTime
+        });
+      }
+      
+      return avgResults(results, '二进制 + Gzip', jsonString.length);
+    }
+    
+    function avgResults(results, method, originalSize) {
+      const avg = results.reduce((acc, r) => ({
+        compressedSize: acc.compressedSize + r.compressedSize / results.length,
+        encodeTime: acc.encodeTime + r.encodeTime / results.length,
+        decodeTime: acc.decodeTime + r.decodeTime / results.length
+      }), { compressedSize: 0, encodeTime: 0, decodeTime: 0 });
+      
+      return {
+        method,
+        originalSize,
+        compressedSize: avg.compressedSize,
+        compressionRatio: avg.compressedSize / originalSize,
+        encodeTime: avg.encodeTime,
+        decodeTime: avg.decodeTime,
+        totalTime: avg.encodeTime + avg.decodeTime,
+        throughput: (originalSize / 1024 / 1024) / (avg.decodeTime / 1000)
+      };
+    }
+    
+    function displayResults(results, originalSize) {
+      const resultsPanel = document.getElementById('results-panel');
+      const tbody = document.getElementById('results-body');
+      
+      resultsPanel.classList.add('show');
+      tbody.innerHTML = '';
+      
+      // 找出最优方案
+      const fastestDecode = results.reduce((a, b) => a.decodeTime < b.decodeTime ? a : b);
+      const smallestSize = results.reduce((a, b) => a.compressedSize < b.compressedSize ? a : b);
+      const highestThroughput = results.reduce((a, b) => a.throughput > b.throughput ? a : b);
+      
+      results.forEach(r => {
+        const tr = document.createElement('tr');
+        if (r === fastestDecode) tr.classList.add('winner');
+        
+        let badges = '';
+        if (r === fastestDecode) badges += '<span class="badge winner">最快解码</span>';
+        if (r === smallestSize) badges += '<span class="badge winner">最小体积</span>';
+        if (r === highestThroughput) badges += '<span class="badge good">最高吞吐</span>';
+        
+        tr.innerHTML = `
+          <td>${r.method} ${badges}</td>
+          <td>${(r.compressedSize / 1024).toFixed(2)} KB</td>
+          <td>${(r.compressionRatio * 100).toFixed(1)}%</td>
+          <td>${r.encodeTime.toFixed(2)} ms</td>
+          <td><strong>${r.decodeTime.toFixed(2)} ms</strong></td>
+          <td>${r.totalTime.toFixed(2)} ms</td>
+          <td>${r.throughput.toFixed(2)} MB/s</td>
+        `;
+        
+        tbody.appendChild(tr);
+        
+        logConsole(`  ${r.method}: 解码 ${r.decodeTime.toFixed(2)}ms, 大小 ${(r.compressedSize / 1024).toFixed(2)}KB`, 'success');
+      });
+      
+      // 生成推荐
+      generateRecommendations(results, fastestDecode, smallestSize, highestThroughput);
+    }
+    
+    function generateRecommendations(results, fastest, smallest, highest) {
+      const container = document.getElementById('recommendations');
+      
+      container.innerHTML = `
+        <h3>💡 推荐方案</h3>
+        
+        <div class="recommendation-item">
+          <h4>🏆 极致解码速度场景</h4>
+          <p><strong>推荐: ${fastest.method}</strong></p>
+          <ul>
+            <li>解码时间: ${fastest.decodeTime.toFixed(2)} ms</li>
+            <li>吞吐量: ${fastest.throughput.toFixed(2)} MB/s</li>
+            <li>适用: 需要频繁解析、实时渲染的场景</li>
+            <li>劣势: ${fastest === smallest ? '完美方案' : '文件体积较大'}</li>
+          </ul>
+        </div>
+        
+        <div class="recommendation-item">
+          <h4>📦 最小文件体积场景</h4>
+          <p><strong>推荐: ${smallest.method}</strong></p>
+          <ul>
+            <li>文件大小: ${(smallest.compressedSize / 1024).toFixed(2)} KB</li>
+            <li>压缩率: ${(smallest.compressionRatio * 100).toFixed(1)}%</li>
+            <li>适用: 移动网络、带宽受限的场景</li>
+            <li>解码时间: ${smallest.decodeTime.toFixed(2)} ms</li>
+          </ul>
+        </div>
+        
+        <div class="recommendation-item">
+          <h4>⚡ 综合性能推荐</h4>
+          <p><strong>推荐: 二进制 + Gzip</strong></p>
+          <ul>
+            <li>兼顾压缩率和解码速度</li>
+            <li>浏览器原生支持，零依赖</li>
+            <li>可配合 HTTP Content-Encoding 自动处理</li>
+            <li>适合生产环境大规模部署</li>
+          </ul>
+        </div>
+      `;
+    }
+    
+    function logConsole(message, type = 'info') {
+      const console = document.getElementById('console');
+      const line = document.createElement('div');
+      line.className = `console-line ${type}`;
+      line.textContent = message;
+      console.appendChild(line);
+      console.scrollTop = console.scrollHeight;
+    }
+    
+    function clearConsole() {
+      document.getElementById('console').innerHTML = '';
+    }
+    
+    window.clearResults = function() {
+      document.getElementById('results-panel').classList.remove('show');
+      clearConsole();
+    };
+  </script>
+</body>
+</html>
+

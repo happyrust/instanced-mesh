@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIOS Instanced Bundle Loader</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 15px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      border-radius: 5px;
+      font-size: 14px;
+      max-width: 350px;
+      z-index: 100;
+    }
+
+    #info h2 {
+      margin: 0 0 10px 0;
+      font-size: 18px;
+      color: #4ECDC4;
+    }
+
+    #info p {
+      margin: 5px 0;
+      line-height: 1.6;
+    }
+
+    #info .stat {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+    }
+
+    #info .stat-label {
+      color: #95E1D3;
+    }
+
+    #info .stat-value {
+      font-weight: bold;
+      color: #F38181;
+    }
+
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 30px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      border-radius: 10px;
+      text-align: center;
+      z-index: 1000;
+    }
+
+    .loading h2 {
+      margin: 0 0 15px 0;
+      color: #4ECDC4;
+    }
+
+    .loading .spinner {
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      border-top: 4px solid #4ECDC4;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      border-radius: 5px;
+      font-size: 12px;
+      z-index: 100;
+    }
+
+    #controls h3 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      color: #4ECDC4;
+    }
+
+    #controls p {
+      margin: 5px 0;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" class="loading">
+    <h2>Loading AIOS Instanced Bundle...</h2>
+    <div class="spinner"></div>
+    <p id="loading-status">Initializing...</p>
+  </div>
+
+  <div id="info" style="display: none;">
+    <h2>🎯 AIOS Instanced Bundle</h2>
+    <div class="stat">
+      <span class="stat-label">Archetypes:</span>
+      <span class="stat-value" id="archetypes">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Instances:</span>
+      <span class="stat-value" id="instances">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Triangles:</span>
+      <span class="stat-value" id="triangles">0</span>
+    </div>
+    <p style="margin-top: 15px; font-size: 12px; color: #95E1D3;">
+      ✨ Using InstancedMesh2 with LOD and BVH
+    </p>
+  </div>
+
+  <div id="controls">
+    <h3>⌨️ Controls</h3>
+    <p><strong>Left Mouse:</strong> Rotate</p>
+    <p><strong>Right Mouse:</strong> Pan</p>
+    <p><strong>Scroll:</strong> Zoom</p>
+  </div>
+
+  <script type="module">
+    import { Main, PerspectiveCameraAuto } from '../node_modules/@three.ez/main/lib/index.js';
+    import {
+      AmbientLight,
+      Box3,
+      DirectionalLight,
+      Fog,
+      Mesh,
+      MeshStandardMaterial,
+      PlaneGeometry,
+      Scene,
+      Vector3,
+      Color,
+      Matrix4
+    } from '../node_modules/three/build/three.module.js';
+    import { GUI } from '../node_modules/three/examples/jsm/libs/lil-gui.module.min.js';
+    import { GLTFLoader } from '../node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+    import { OrbitControls } from '../node_modules/three/examples/jsm/controls/OrbitControls.js';
+    import { InstancedMesh2 } from '../lib/index.js';
+
+    // Simple inline loader implementation
+    class AiosInstancedBundleLoader {
+      constructor(scene, verbose = false) {
+        this.scene = scene;
+        this.gltfLoader = new GLTFLoader();
+        this.verbose = verbose;
+        this.instancedMeshes = new Map();
+        
+        this.stats = {
+          totalArchetypes: 0,
+          totalInstances: 0,
+          loadedArchetypes: 0,
+          loadedInstances: 0,
+          totalTriangles: 0,
+        };
+      }
+
+      async load(manifestUrl, baseUrl = '') {
+        const manifest = await fetch(manifestUrl).then(r => r.json());
+        this.stats.totalArchetypes = manifest.total_archetypes;
+        this.stats.totalInstances = manifest.total_instances;
+
+        console.log(`Loading ${manifest.total_archetypes} archetypes...`);
+
+        for (const archetype of manifest.archetypes) {
+          try {
+            await this.loadArchetype(archetype, baseUrl);
+            this.stats.loadedArchetypes++;
+          } catch (error) {
+            console.error(`Failed to load archetype ${archetype.id}:`, error);
+          }
+        }
+
+        console.log(`Loaded ${this.stats.loadedArchetypes}/${this.stats.totalArchetypes} archetypes`);
+      }
+
+      async loadArchetype(archetype, baseUrl) {
+        // Load LOD0 geometry
+        const lod0Url = baseUrl + archetype.lod_levels[0].geometry_url;
+        const baseGltf = await this.gltfLoader.loadAsync(lod0Url);
+        const baseGeometry = this.extractGeometry(baseGltf.scene);
+        
+        if (!baseGeometry) return;
+
+        // Create material with color based on noun
+        const color = this.getColorForType(archetype.noun);
+        const baseMaterial = new MeshStandardMaterial({
+          color,
+          metalness: 0.3,
+          roughness: 0.7,
+        });
+
+        // Create InstancedMesh2
+        const instancedMesh = new InstancedMesh2(
+          baseGeometry,
+          baseMaterial,
+          { capacity: archetype.instance_count, createEntities: false }
+        );
+
+        // Add LOD levels
+        for (let i = 1; i < archetype.lod_levels.length; i++) {
+          const lodLevel = archetype.lod_levels[i];
+          const lodUrl = baseUrl + lodLevel.geometry_url;
+          const lodGltf = await this.gltfLoader.loadAsync(lodUrl);
+          const lodGeometry = this.extractGeometry(lodGltf.scene);
+
+          if (lodGeometry) {
+            instancedMesh.addLOD(lodGeometry, baseMaterial, lodLevel.distance);
+          }
+        }
+
+        // Load instances data
+        const instancesUrl = baseUrl + archetype.instances_url;
+        const instancesData = await fetch(instancesUrl).then(r => r.json());
+
+        // Add instances
+        instancedMesh.addInstances(instancesData.instances.length, (obj, index) => {
+          const inst = instancesData.instances[index];
+          const matrix = new Matrix4();
+          matrix.fromArray(inst.matrix);
+          obj.matrix.copy(matrix);
+
+          if (inst.color) {
+            obj.color = new Color().fromArray(inst.color);
+          }
+        });
+
+        // Compute BVH
+        instancedMesh.computeBVH();
+
+        // Add to scene
+        this.scene.add(instancedMesh);
+        this.instancedMeshes.set(archetype.id, instancedMesh);
+
+        this.stats.loadedInstances += instancesData.instances.length;
+        
+        if (baseGeometry.index) {
+          this.stats.totalTriangles += Math.floor((baseGeometry.index.count / 3) * instancesData.instances.length);
+        }
+      }
+
+      extractGeometry(scene) {
+        let geometry = null;
+        scene.traverse((child) => {
+          if (child instanceof Mesh && child.geometry) {
+            geometry = child.geometry;
+          }
+        });
+        return geometry;
+      }
+
+      getColorForType(noun) {
+        const colors = {
+          PIPE: 0x808080, ELBO: 0x808080, TEE: 0x808080,
+          VALVE: 0xFF6B6B, PUMP: 0x4ECDC4, TUBI: 0x808080,
+        };
+        return new Color(colors[noun.toUpperCase()] || 0x95E1D3);
+      }
+
+      getInstancedMeshes() {
+        return Array.from(this.instancedMeshes.values());
+      }
+    }
+
+    // Main application
+    async function main() {
+      const loadingEl = document.getElementById('loading');
+      const loadingStatus = document.getElementById('loading-status');
+      const infoEl = document.getElementById('info');
+
+      // Initialize renderer
+      const app = new Main();
+      app.renderer.shadowMap.enabled = true;
+
+      const camera = new PerspectiveCameraAuto(50, 0.1, 5000);
+      const scene = new Scene();
+      scene.fog = new Fog(0x87ceeb, 500, 3000);
+
+      app.createView({ scene, camera, enabled: false, backgroundColor: 0x87ceeb });
+
+      // Add controls
+      const controls = new OrbitControls(camera, app.renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+
+      // Add lights
+      const ambientLight = new AmbientLight(0xffffff, 0.6);
+      const directionalLight = new DirectionalLight(0xffffff, 0.8);
+      directionalLight.position.set(100, 200, 100);
+      directionalLight.castShadow = true;
+      scene.add(ambientLight, directionalLight);
+
+      // Load bundle
+      const loader = new AiosInstancedBundleLoader(scene, true);
+      
+      try {
+        loadingStatus.textContent = 'Loading manifest...';
+        await loader.load('output/instanced-bundle/manifest.json', 'output/instanced-bundle/');
+
+        // Setup camera
+        const bbox = new Box3();
+        loader.getInstancedMeshes().forEach(mesh => {
+          mesh.computeBoundingBox();
+          if (mesh.boundingBox) bbox.union(mesh.boundingBox);
+        });
+
+        if (!bbox.isEmpty()) {
+          const size = new Vector3();
+          const center = new Vector3();
+          bbox.getSize(size);
+          bbox.getCenter(center);
+
+          const maxDim = Math.max(size.x, size.y, size.z);
+          camera.position.set(center.x + maxDim * 2, center.y + maxDim, center.z + maxDim * 2);
+          camera.lookAt(center);
+          controls.target.copy(center);
+          controls.update();
+
+          // Add ground
+          const groundSize = Math.max(size.x, size.z) * 2;
+          const ground = new Mesh(
+            new PlaneGeometry(groundSize, groundSize),
+            new MeshStandardMaterial({ color: 0x7a8a7a, roughness: 0.9 })
+          );
+          ground.rotation.x = -Math.PI / 2;
+          ground.position.y = bbox.min.y - 1;
+          ground.receiveShadow = true;
+          scene.add(ground);
+        }
+
+        // Update UI
+        loadingEl.style.display = 'none';
+        infoEl.style.display = 'block';
+        document.getElementById('archetypes').textContent = loader.stats.loadedArchetypes;
+        document.getElementById('instances').textContent = loader.stats.loadedInstances;
+        document.getElementById('triangles').textContent = loader.stats.totalTriangles.toLocaleString();
+
+      } catch (error) {
+        loadingStatus.textContent = 'Error: ' + error.message;
+        console.error('Loading failed:', error);
+      }
+
+      // Animation loop
+      scene.on('animate', () => {
+        controls.update();
+      });
+    }
+
+    main().catch(console.error);
+  </script>
+</body>
+</html>
+
+

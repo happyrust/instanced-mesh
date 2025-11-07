@@ -224,7 +224,7 @@ InstancedMesh2.prototype.addLevel = function (renderList: LODRenderList, geometr
   }
 
   levels.splice(index, 0, { distance, hysteresis, object });
-  renderList.count.push(0);
+  renderList.count.splice(index, 0, 0);
 
   return object;
 };

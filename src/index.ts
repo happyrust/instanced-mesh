@@ -24,3 +24,4 @@ export * from './shaders/chunks/instanced_vertex.glsl';
 
 export * from './utils/SortingUtils.js';
 export * from './utils/CreateFrom.js';
+export * from './fast_model/index.js';
