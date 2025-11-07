@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debug AIOS Loader</title>
+  <style>
+    body {
+      font-family: 'Courier New', monospace;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 20px;
+      margin: 0;
+    }
+    h1 {
+      color: #4ec9b0;
+      border-bottom: 2px solid #4ec9b0;
+      padding-bottom: 10px;
+    }
+    .section {
+      background: #252526;
+      border: 1px solid #3e3e42;
+      border-radius: 5px;
+      padding: 15px;
+      margin: 15px 0;
+    }
+    .section h2 {
+      margin-top: 0;
+      color: #569cd6;
+    }
+    .success { color: #4ec9b0; }
+    .error { color: #f48771; }
+    .warning { color: #dcdcaa; }
+    pre {
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      padding: 10px;
+      border-radius: 3px;
+      overflow-x: auto;
+      font-size: 12px;
+    }
+    button {
+      background: #0e639c;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 14px;
+      margin: 5px;
+    }
+    button:hover {
+      background: #1177bb;
+    }
+    .loader {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #3e3e42;
+      border-top-color: #569cd6;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-left: 10px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <h1>🔍 AIOS Prepack Loader 诊断工具</h1>
+  
+  <div class="section">
+    <h2>📋 Bundle 配置</h2>
+    <label>Bundle 名称: <input type="text" id="bundleName" value="instanced-5107" style="padding: 5px; width: 200px;"></label>
+    <button onclick="runDiagnostics()">🔍 开始诊断</button>
+    <button onclick="clearLog()">🗑️ 清空日志</button>
+  </div>
+
+  <div class="section">
+    <h2>📊 诊断结果</h2>
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const resultsDiv = document.getElementById('results');
+
+    function log(message, type = 'info') {
+      const colors = {
+        info: '#d4d4d4',
+        success: '#4ec9b0',
+        error: '#f48771',
+        warning: '#dcdcaa'
+      };
+      const div = document.createElement('div');
+      div.style.color = colors[type] || colors.info;
+      div.style.margin = '5px 0';
+      div.innerHTML = message;
+      resultsDiv.appendChild(div);
+    }
+
+    function clearLog() {
+      resultsDiv.innerHTML = '';
+    }
+
+    async function testFetch(url, description) {
+      log(`<span class="loader"></span> 正在测试: ${description}...`, 'info');
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          log(`❌ ${description} - HTTP ${response.status}: ${response.statusText}`, 'error');
+          return null;
+        }
+        const contentType = response.headers.get('content-type');
+        log(`✅ ${description} - OK (${contentType})`, 'success');
+        
+        if (contentType && contentType.includes('json')) {
+          const data = await response.json();
+          return data;
+        } else {
+          const blob = await response.blob();
+          return { size: blob.size, type: blob.type };
+        }
+      } catch (error) {
+        log(`❌ ${description} - ${error.message}`, 'error');
+        return null;
+      }
+    }
+
+    async function runDiagnostics() {
+      clearLog();
+      const bundleName = document.getElementById('bundleName').value;
+      const baseUrl = `/bundles/${bundleName}/`;
+      
+      log(`<h3>🚀 开始诊断 Bundle: ${bundleName}</h3>`, 'info');
+      log(`<strong>Base URL:</strong> ${baseUrl}`, 'info');
+      log(`<hr>`, 'info');
+
+      // 测试 manifest.json
+      log('<h4>1️⃣ 测试 Manifest</h4>', 'info');
+      const manifest = await testFetch(baseUrl + 'manifest.json', 'manifest.json');
+      if (manifest) {
+        log(`<pre>${JSON.stringify(manifest, null, 2).substring(0, 500)}...</pre>`, 'info');
+        
+        // 检查格式
+        if (manifest.databases) {
+          log(`📦 格式: <strong>多数据库格式</strong>`, 'success');
+          log(`   - 数据库数: ${manifest.databases.length}`, 'info');
+          log(`   - 总实例数: ${manifest.total_instances}`, 'info');
+          log(`   - 唯一几何体: ${manifest.total_unique_geometries}`, 'info');
+        } else if (manifest.instance_manifest) {
+          log(`📦 格式: <strong>单数据库格式</strong>`, 'success');
+          log(`   - 总实例数: ${manifest.stats?.total_instances}`, 'info');
+          log(`   - 唯一几何体: ${manifest.stats?.unique_geometries}`, 'info');
+        } else {
+          log(`⚠️ 未知的 manifest 格式`, 'warning');
+        }
+      }
+      log(`<hr>`, 'info');
+
+      // 测试 geometry_manifest.json
+      log('<h4>2️⃣ 测试 Geometry Manifest</h4>', 'info');
+      const geoManifest = await testFetch(baseUrl + 'geometry_manifest.json', 'geometry_manifest.json');
+      if (geoManifest) {
+        log(`   - 几何体数量: ${geoManifest.geometries?.length || 0}`, 'info');
+        if (geoManifest.geometries && geoManifest.geometries.length > 0) {
+          const firstGeo = geoManifest.geometries[0];
+          log(`   - 第一个几何体: hash=${firstGeo.geo_hash}, mesh_index=${firstGeo.asset?.mesh_index}`, 'info');
+        }
+      }
+      log(`<hr>`, 'info');
+
+      // 测试 geometry.glb
+      log('<h4>3️⃣ 测试 Geometry GLB</h4>', 'info');
+      const glb = await testFetch(baseUrl + 'geometry.glb', 'geometry.glb');
+      if (glb) {
+        log(`   - 文件大小: ${(glb.size / 1024).toFixed(2)} KB`, 'info');
+        log(`   - 文件类型: ${glb.type}`, 'info');
+      }
+      log(`<hr>`, 'info');
+
+      // 测试 instances 文件
+      log('<h4>4️⃣ 测试 Instance Manifest</h4>', 'info');
+      if (manifest) {
+        let instanceFile;
+        if (manifest.databases) {
+          instanceFile = manifest.databases[0].instance_file;
+        } else if (manifest.instance_manifest) {
+          instanceFile = manifest.instance_manifest;
+        }
+        
+        if (instanceFile) {
+          log(`   - 实例文件: ${instanceFile}`, 'info');
+          const instances = await testFetch(baseUrl + instanceFile, instanceFile);
+          if (instances) {
+            log(`   - 颜色数: ${instances.colors?.length || 0}`, 'info');
+            log(`   - 名称数: ${instances.names?.length || 0}`, 'info');
+            log(`   - 元件组数: ${instances.components?.length || 0}`, 'info');
+            log(`   - 管道组数: ${instances.tubings?.length || 0}`, 'info');
+            
+            if (instances.components && instances.components.length > 0) {
+              const firstComp = instances.components[0];
+              log(`   - 第一个元件: refno=${firstComp.refno}, noun=${firstComp.noun}, 实例数=${firstComp.instances?.length || 0}`, 'info');
+              
+              if (firstComp.instances && firstComp.instances.length > 0) {
+                const firstInst = firstComp.instances[0];
+                log(`   - 第一个实例: geo_hash=${firstInst.geo_hash}, color_index=${firstInst.color_index}`, 'info');
+                log(`   - 矩阵: [${firstInst.matrix.slice(0, 4).join(', ')}...]`, 'info');
+              }
+            }
+          }
+        } else {
+          log(`⚠️ 无法确定实例文件名`, 'warning');
+        }
+      }
+      log(`<hr>`, 'info');
+
+      // 总结
+      log('<h4>✅ 诊断完成</h4>', 'success');
+      log('如果所有文件都能正常加载，但模型不显示，请检查浏览器控制台的 JavaScript 错误。', 'warning');
+      log('按 F12 打开开发者工具，查看 Console 标签页。', 'warning');
+    }
+
+    // 页面加载时自动运行一次诊断
+    window.addEventListener('load', () => {
+      runDiagnostics();
+    });
+  </script>
+</body>
+</html>
+

@@ -133,6 +133,16 @@ function getColorForNoun(noun: string): Color {
   return new Color(hexColor);
 }
 
+// ========== 类型守卫 ==========
+
+function isMultiDbManifest(manifest: InstancedBundleManifest): manifest is MultiDbManifest {
+  return 'databases' in manifest;
+}
+
+function isSingleDbManifest(manifest: InstancedBundleManifest): manifest is SingleDbManifest {
+  return 'instance_manifest' in manifest;
+}
+
 // ========== 加载器 ==========
 
 class AiosInstancedPrepackLoader {
@@ -173,8 +183,15 @@ class AiosInstancedPrepackLoader {
 
     // 1. 加载 manifest
     const manifest = await this.loadManifest(manifestUrl);
-    this.stats.uniqueGeometries = manifest.stats.unique_geometries;
-    this.stats.totalInstances = manifest.stats.total_instances;
+    
+    // 根据 manifest 类型提取统计信息
+    if (isMultiDbManifest(manifest)) {
+      this.stats.uniqueGeometries = manifest.total_unique_geometries;
+      this.stats.totalInstances = manifest.total_instances;
+    } else {
+      this.stats.uniqueGeometries = manifest.stats.unique_geometries;
+      this.stats.totalInstances = manifest.stats.total_instances;
+    }
 
     // 解析单位转换因子
     // 格式: "mm -> dm (因子: 0.010000)" 或 "无转换 (mm)"
@@ -189,10 +206,18 @@ class AiosInstancedPrepackLoader {
     if (this.verbose) {
       console.log(`\n📦 Manifest 加载完成:`);
       console.log(`   - 版本: ${manifest.version}`);
-      console.log(`   - 唯一几何体: ${manifest.stats.unique_geometries}`);
-      console.log(`   - 总实例数: ${manifest.stats.total_instances}`);
-      console.log(`   - 元件实例: ${manifest.stats.component_instances}`);
-      console.log(`   - 管道实例: ${manifest.stats.tubing_instances}`);
+      console.log(`   - 格式: ${isMultiDbManifest(manifest) ? '多数据库' : '单数据库'}`);
+      console.log(`   - 唯一几何体: ${this.stats.uniqueGeometries}`);
+      console.log(`   - 总实例数: ${this.stats.totalInstances}`);
+      if (isMultiDbManifest(manifest)) {
+        console.log(`   - 数据库数: ${manifest.total_dbs}`);
+        manifest.databases.forEach(db => {
+          console.log(`     DB ${db.dbno}: ${db.component_count} 元件, ${db.tubing_count} 管道`);
+        });
+      } else {
+        console.log(`   - 元件实例: ${manifest.stats.component_instances}`);
+        console.log(`   - 管道实例: ${manifest.stats.tubing_instances}`);
+      }
       console.log(`   - 单位转换: ${manifest.unit_conversion} (因子=${this.unitConversionFactor})`);
     }
 
@@ -222,13 +247,35 @@ class AiosInstancedPrepackLoader {
       console.log(`\n📦 几何清单加载完成: ${geometryManifest.geometries.length} 个几何体`);
     }
 
-    // 4. 加载实例清单
-    const instanceManifestUrl = baseUrl + manifest.instance_manifest;
-    const instanceManifest = await this.loadInstanceManifest(instanceManifestUrl);
+    // 4. 加载实例清单（支持多数据库和单数据库格式）
+    let instanceManifest: InstanceManifest;
+    
+    if (isMultiDbManifest(manifest)) {
+      // 多数据库格式：加载第一个数据库（或合并所有数据库）
+      // 目前简化处理，只加载第一个数据库
+      if (manifest.databases.length === 0) {
+        throw new Error('多数据库 manifest 中没有数据库定义');
+      }
+      const firstDb = manifest.databases[0];
+      const instanceManifestUrl = baseUrl + firstDb.instance_file;
+      instanceManifest = await this.loadInstanceManifest(instanceManifestUrl);
+      
+      if (this.verbose) {
+        console.log(`\n📦 实例清单加载完成 (DB ${firstDb.dbno}):`);
+      }
+    } else {
+      // 单数据库格式
+      const instanceManifestUrl = baseUrl + manifest.instance_manifest;
+      instanceManifest = await this.loadInstanceManifest(instanceManifestUrl);
+      
+      if (this.verbose) {
+        console.log(`\n📦 实例清单加载完成:`);
+      }
+    }
+    
     this.instanceManifest = instanceManifest;
 
     if (this.verbose) {
-      console.log(`\n📦 实例清单加载完成:`);
       console.log(`   - 元件组: ${instanceManifest.components.length}`);
       console.log(`   - 管道组: ${instanceManifest.tubings.length}`);
     }
@@ -367,22 +414,22 @@ class AiosInstancedPrepackLoader {
 
     // 选择主要 noun 来确定颜色
     const primaryNoun = geometryEntry.nouns[0] || 'UNKNOWN';
+    // const color = getColorForNoun(primaryNoun);  // 不再使用，改用实例颜色
 
     // 创建材质 - 使用白色基础色，完全依赖实例颜色
     const material = new MeshStandardMaterial({
-      color: 0xffffff,  // 白色基础，不影响实例颜色
+      color: 0xffffff,  // 白色基础，让实例颜色完全控制显示
       metalness: 0.3,
       roughness: 0.7,
     });
 
-    // 创建 InstancedMesh2 - 启用实例颜色
+    // 创建 InstancedMesh2
     const instancedMesh = new InstancedMesh2(
       geometry,
       material,
       {
         capacity: instances.length,
         createEntities: false,
-        instancingColor: true,  // ✅ 启用实例颜色支持
       }
     );
 
@@ -392,11 +439,6 @@ class AiosInstancedPrepackLoader {
     // 手动设置每个实例的矩阵和颜色
     const manifest = this.getInstanceManifest();
     const colorTable = manifest?.colors || [];
-    
-    if (this.verbose && instances.length > 0) {
-      console.log(`   - 颜色调色板: ${colorTable.length} 种颜色`);
-      console.log(`   - 第一个实例 color_index=${instances[0].color_index}`);
-    }
     
     for (let index = 0; index < instances.length; index++) {
       const instance = instances[index];
@@ -430,10 +472,6 @@ class AiosInstancedPrepackLoader {
       if (colorIndex !== undefined && colorIndex < colorTable.length) {
         const instanceColor = new Color().fromArray(colorTable[colorIndex]);
         instancedMesh.setColorAt?.(index, instanceColor);
-        
-        if (this.verbose && index < 3) {
-          console.log(`   - 实例 ${index}: color_index=${colorIndex} → RGB(${colorTable[colorIndex].join(', ')})`);
-        }
       }
     }
 
@@ -546,12 +584,16 @@ async function main() {
   // 创建加载器
   const loader = new AiosInstancedPrepackLoader(scene, true);
 
+  // 从 URL 参数读取 bundle 路径（默认为 instanced-5107）
+  const urlParams = new URLSearchParams(window.location.search);
+  const bundleName = urlParams.get('bundle') || 'instanced-5107';
+  
   // 加载 bundle
   // 注意：路径需要根据实际部署调整
-  const manifestUrl = '/bundles/21491_18946_mm/manifest.json';
-  const baseUrl = '/bundles/21491_18946_mm/';
+  const manifestUrl = `/bundles/${bundleName}/manifest.json`;
+  const baseUrl = `/bundles/${bundleName}/`;
 
-  console.log('开始加载 AIOS Instanced Prepack Bundle...');
+  console.log(`开始加载 AIOS Instanced Prepack Bundle: ${bundleName}...`);
   
   // 定义 fitToBox 函数（可在多个地方使用）
   const fitToBox = (box: Box3, camera: any, controls: any) => {
