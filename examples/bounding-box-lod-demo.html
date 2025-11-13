@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基于包围盒的 LOD 自动配置演示</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4ECDC4 0%, #44A08D 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        
+        .header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .section {
+            margin-bottom: 40px;
+        }
+        
+        .section h2 {
+            color: #2c3e50;
+            border-bottom: 3px solid #4ECDC4;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .test-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #4ECDC4 0%, #44A08D 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(78, 205, 196, 0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(78, 205, 196, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .output {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            max-height: 500px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        
+        .geometry-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .geometry-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .geometry-card:hover {
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        
+        .geometry-card h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 1.2em;
+        }
+        
+        .geometry-info {
+            display: grid;
+            gap: 8px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+        
+        .info-label {
+            font-weight: 500;
+            color: #6c757d;
+        }
+        
+        .info-value {
+            color: #495057;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        }
+        
+        .lod-distances {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #dee2e6;
+        }
+        
+        .lod-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+        }
+        
+        .lod-bar {
+            height: 4px;
+            background: linear-gradient(90deg, #4ECDC4 0%, #F38181 100%);
+            border-radius: 2px;
+            margin-top: 8px;
+            position: relative;
+        }
+        
+        .lod-marker {
+            position: absolute;
+            top: -4px;
+            width: 12px;
+            height: 12px;
+            background: white;
+            border: 2px solid #4ECDC4;
+            border-radius: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .template-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .template-btn {
+            padding: 8px 16px;
+            border: 2px solid #4ECDC4;
+            background: white;
+            color: #4ECDC4;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .template-btn.active {
+            background: #4ECDC4;
+            color: white;
+        }
+        
+        .template-btn:hover {
+            background: #4ECDC4;
+            color: white;
+        }
+        
+        .performance-chart {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .chart-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .chart-label {
+            width: 120px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .chart-value {
+            width: 80px;
+            text-align: right;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+        }
+        
+        .chart-bar-fill {
+            height: 20px;
+            background: linear-gradient(90deg, #4ECDC4 0%, #44A08D 100%);
+            border-radius: 10px;
+            margin: 0 10px;
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 基于包围盒的 LOD 自动配置</h1>
+            <p>智能几何体分析与自适应距离计算</p>
+        </div>
+        
+        <div class="content">
+            <!-- 功能介绍 -->
+            <div class="section">
+                <h2>🚀 功能特性</h2>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+                    <div style="padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #4ECDC4;">
+                        <h4 style="margin: 0 0 10px 0; color: #2c3e50;">📦 包围盒分析</h4>
+                        <p style="margin: 0; color: #6c757d; font-size: 14px;">自动分析几何体的包围盒、体积、表面积等特征，实现精确的大小分类。</p>
+                    </div>
+                    <div style="padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #F38181;">
+                        <h4 style="margin: 0 0 10px 0; color: #2c3e50;">🎛️ 自适应配置</h4>
+                        <p style="margin: 0; color: #6c757d; font-size: 14px;">根据几何体大小自动选择最佳 LOD 参数，包括切换距离、滞后值等。</p>
+                    </div>
+                    <div style="padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #95E1D3;">
+                        <h4 style="margin: 0 0 10px 0; color: #2c3e50;">⚡ 性能优化</h4>
+                        <p style="margin: 0; color: #6c757d; font-size: 14px;">基于几何体复杂度和场景需求动态调整 LOD 级别，平衡质量与性能。</p>
+                    </div>
+                    <div style="padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #FFD93D;">
+                        <h4 style="margin: 0 0 10px 0; color: #2c3e50;">🔧 智能分类</h4>
+                        <p style="margin: 0; color: #6c757d; font-size: 14px;">将几何体分为小、中、大、巨大四类，每类使用专门的 LOD 策略。</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 测试控制 -->
+            <div class="section">
+                <h2>🧪 测试控制</h2>
+                <div class="test-controls">
+                    <button class="btn" onclick="runGeometryTest()">📦 几何体分类测试</button>
+                    <button class="btn" onclick="runTemplateTest()">📊 模板对比测试</button>
+                    <button class="btn" onclick="runUnitTest()">📏 单位转换测试</button>
+                    <button class="btn" onclick="runPerformanceTest()">⚡ 性能基准测试</button>
+                    <button class="btn" onclick="clearOutput()">🗑️ 清空输出</button>
+                </div>
+                
+                <div class="template-selector">
+                    <button class="template-btn active" onclick="selectTemplate('balanced', this)">平衡模式</button>
+                    <button class="template-btn" onclick="selectTemplate('high_quality', this)">高质量模式</button>
+                    <button class="template-btn" onclick="selectTemplate('performance', this)">性能模式</button>
+                    <button class="template-btn" onclick="selectTemplate('large_scene', this)">大场景模式</button>
+                    <button class="template-btn" onclick="selectTemplate('detailed_view', this)">精细观察模式</button>
+                </div>
+                
+                <div id="output" class="output">点击上方按钮开始测试...</div>
+            </div>
+            
+            <!-- 几何体展示 -->
+            <div class="section">
+                <h2>📊 几何体分析结果</h2>
+                <div id="geometryGrid" class="geometry-grid">
+                    <!-- 动态生成几何体卡片 -->
+                </div>
+            </div>
+            
+            <!-- 性能图表 -->
+            <div class="section">
+                <h2>📈 性能分析</h2>
+                <div class="performance-chart">
+                    <div id="performanceChart">
+                        <!-- 动态生成性能图表 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { SmartLODConfigurator, LOD_TEMPLATES } from './LODConfigTemplate.js';
+        
+        // 测试用的几何体数据
+        const testGeometries = {
+            screw: {
+                name: '螺丝',
+                icon: '🔩',
+                geo_hash: 'screw_001',
+                nouns: ['BOLT'],
+                vertex_count: 48,
+                triangle_count: 32,
+                bounding_box: {
+                    min: [0, 0, 0],
+                    max: [5, 5, 20]
+                },
+                bounding_sphere: {
+                    center: [2.5, 2.5, 10],
+                    radius: 12.5
+                },
+                lods: []
+            },
+            
+            valve: {
+                name: '阀门',
+                icon: '🚰',
+                geo_hash: 'valve_001', 
+                nouns: ['VALV'],
+                vertex_count: 1250,
+                triangle_count: 840,
+                bounding_box: {
+                    min: [0, 0, 0],
+                    max: [200, 150, 300]
+                },
+                bounding_sphere: {
+                    center: [100, 75, 150],
+                    radius: 180
+                },
+                lods: []
+            },
+            
+            equipment: {
+                name: '设备',
+                icon: '🏭',
+                geo_hash: 'equipment_001',
+                nouns: ['EQUIP'], 
+                vertex_count: 8500,
+                triangle_count: 5660,
+                bounding_box: {
+                    min: [0, 0, 0],
+                    max: [2000, 1500, 3000]
+                },
+                bounding_sphere: {
+                    center: [1000, 750, 1500],
+                    radius: 1950
+                },
+                lods: []
+            },
+            
+            building: {
+                name: '建筑',
+                icon: '🏢',
+                geo_hash: 'building_001',
+                nouns: ['STRUCT'],
+                vertex_count: 150000,
+                triangle_count: 100000,
+                bounding_box: {
+                    min: [0, 0, 0],
+                    max: [20000, 15000, 30000]
+                },
+                bounding_sphere: {
+                    center: [10000, 7500, 15000],
+                    radius: 19500
+                },
+                lods: []
+            }
+        };
+        
+        let currentTemplate = 'balanced';
+        let configurator = new SmartLODConfigurator(currentTemplate);
+        
+        // 输出函数
+        function log(message) {
+            const output = document.getElementById('output');
+            output.textContent += message + '\\n';
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function clearOutput() {
+            document.getElementById('output').textContent = '';
+        }
+        
+        // 模板选择
+        window.selectTemplate = function(template, button) {
+            currentTemplate = template;
+            configurator = new SmartLODConfigurator(template);
+            
+            // 更新按钮状态
+            document.querySelectorAll('.template-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            button.classList.add('active');
+            
+            log(`🎯 已切换到模板: ${template}`);
+        };
+        
+        // 几何体测试
+        window.runGeometryTest = function() {
+            clearOutput();
+            log('🧪 开始几何体分类测试\\n');
+            
+            const results = [];
+            
+            Object.entries(testGeometries).forEach(([key, geometry]) => {
+                log(`📦 测试几何体: ${geometry.name} ${geometry.icon}`);
+                
+                const boundingBoxInfo = configurator.getGeometryBoundingBoxInfo(geometry, 1.0);
+                const adaptiveConfig = configurator.computeAdaptiveConfig(boundingBoxInfo);
+                const distances = configurator.computeLODDistances(geometry, 1.0);
+                const hysteresisArray = configurator.getHysteresisArray(geometry);
+                
+                log(`   特征尺寸: ${boundingBoxInfo.characteristicSize.toFixed(2)}mm`);
+                log(`   体积: ${(boundingBoxInfo.volume / 1000).toFixed(2)}cm³`);
+                log(`   表面积: ${(boundingBoxInfo.surfaceArea / 100).toFixed(2)}cm²`);
+                log(`   几何体类别: ${adaptiveConfig.geometryCategory}`);
+                log(`   切换距离: ${distances.map((d, i) => `L${i}: ${d.toFixed(1)}mm`).join(' → ')}`);
+                log(`   滞后值: ${hysteresisArray.map((h, i) => `L${i}: ${h.toFixed(3)}`).join(', ')}`);
+                log('');
+                
+                results.push({
+                    key,
+                    geometry,
+                    boundingBoxInfo,
+                    adaptiveConfig,
+                    distances,
+                    hysteresisArray
+                });
+            });
+            
+            updateGeometryGrid(results);
+        };
+        
+        // 模板对比测试
+        window.runTemplateTest = function() {
+            clearOutput();
+            log('🔍 开始模板对比测试\\n');
+            
+            const testGeometry = testGeometries.valve;
+            const templates = ['high_quality', 'balanced', 'performance', 'large_scene', 'detailed_view'];
+            
+            templates.forEach(templateName => {
+                log(`📊 模板: ${templateName.toUpperCase()}`);
+                
+                const tempConfigurator = new SmartLODConfigurator(templateName);
+                const boundingBoxInfo = tempConfigurator.getGeometryBoundingBoxInfo(testGeometry, 1.0);
+                const adaptiveConfig = tempConfigurator.computeAdaptiveConfig(boundingBoxInfo);
+                const distances = tempConfigurator.computeLODDistances(testGeometry, 1.0);
+                const config = tempConfigurator.getConfig();
+                
+                log(`   级别数: ${config.levels}`);
+                log(`   性能模式: ${config.performanceMode}`);
+                log(`   几何体类别: ${adaptiveConfig.geometryCategory}`);
+                log(`   切换距离: ${distances.map((d, i) => `L${i}: ${d.toFixed(1)}mm`).join(' → ')}`);
+                log('');
+            });
+        };
+        
+        // 单位转换测试
+        window.runUnitTest = function() {
+            clearOutput();
+            log('📏 开始单位转换测试\\n');
+            
+            const testGeometry = testGeometries.valve;
+            const unitConversions = [
+                { factor: 1.0, name: 'mm (毫米)' },
+                { factor: 0.001, name: 'm (米)' },
+                { factor: 0.000001, name: 'km (千米)' }
+            ];
+            
+            unitConversions.forEach(({ factor, name }) => {
+                log(`📐 单位: ${name}`);
+                
+                const boundingBoxInfo = configurator.getGeometryBoundingBoxInfo(testGeometry, factor);
+                const distances = configurator.computeLODDistances(testGeometry, factor);
+                
+                log(`   特征尺寸: ${boundingBoxInfo.characteristicSize.toFixed(2)}`);
+                log(`   切换距离: ${distances.map((d, i) => `L${i}: ${d.toFixed(2)}`).join(' → ')}`);
+                log('');
+            });
+        };
+        
+        // 性能测试
+        window.runPerformanceTest = function() {
+            clearOutput();
+            log('⚡ 开始性能基准测试\\n');
+            
+            const iterations = 1000;
+            const testGeometry = testGeometries.valve;
+            
+            log(`🏃 执行 ${iterations} 次 LOD 配置计算...`);
+            
+            const startTime = performance.now();
+            
+            for (let i = 0; i < iterations; i++) {
+                configurator.computeLODDistances(testGeometry, 1.0);
+                configurator.getHysteresisArray(testGeometry);
+            }
+            
+            const endTime = performance.now();
+            const totalTime = endTime - startTime;
+            const avgTime = totalTime / iterations;
+            
+            log(`   总耗时: ${totalTime.toFixed(2)}ms`);
+            log(`   平均耗时: ${avgTime.toFixed(4)}ms`);
+            log(`   每秒可处理: ${(1000 / avgTime).toFixed(0)} 个几何体\\n`);
+            
+            updatePerformanceChart({
+                totalTime: totalTime.toFixed(2),
+                avgTime: avgTime.toFixed(4),
+                throughput: (1000 / avgTime).toFixed(0)
+            });
+        };
+        
+        // 更新几何体网格
+        function updateGeometryGrid(results) {
+            const grid = document.getElementById('geometryGrid');
+            grid.innerHTML = '';
+            
+            results.forEach(result => {
+                const { geometry, boundingBoxInfo, adaptiveConfig, distances } = result;
+                
+                const card = document.createElement('div');
+                card.className = 'geometry-card';
+                card.innerHTML = `
+                    <h3>${geometry.icon} ${geometry.name}</h3>
+                    <div class="geometry-info">
+                        <div class="info-row">
+                            <span class="info-label">几何体类别:</span>
+                            <span class="info-value">${adaptiveConfig.geometryCategory}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">特征尺寸:</span>
+                            <span class="info-value">${boundingBoxInfo.characteristicSize.toFixed(2)}mm</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">体积:</span>
+                            <span class="info-value">${(boundingBoxInfo.volume / 1000).toFixed(2)}cm³</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">表面积:</span>
+                            <span class="info-value">${(boundingBoxInfo.surfaceArea / 100).toFixed(2)}cm²</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">几何体缩放:</span>
+                            <span class="info-value">${adaptiveConfig.geometryScale.toFixed(2)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">距离因子:</span>
+                            <span class="info-value">${adaptiveConfig.distanceFactor.toFixed(2)}</span>
+                        </div>
+                    </div>
+                    <div class="lod-distances">
+                        <strong>LOD 切换距离:</strong>
+                        ${distances.map((d, i) => `
+                            <div class="lod-item">
+                                <span>级别 ${i}:</span>
+                                <span>${d.toFixed(1)}mm</span>
+                            </div>
+                        `).join('')}
+                        <div class="lod-bar">
+                            ${distances.map((d, i) => {
+                                const maxDistance = Math.max(...distances);
+                                const position = (d / maxDistance) * 100;
+                                return `<div class="lod-marker" style="left: ${position}%" title="L${i}: ${d.toFixed(1)}mm"></div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                grid.appendChild(card);
+            });
+        }
+        
+        // 更新性能图表
+        function updatePerformanceChart(data) {
+            const chart = document.getElementById('performanceChart');
+            chart.innerHTML = `
+                <h4 style="margin: 0 0 20px 0; color: #2c3e50;">性能指标</h4>
+                <div class="chart-bar">
+                    <span class="chart-label">总耗时:</span>
+                    <div class="chart-bar-fill" style="width: ${Math.min(data.totalTime / 10, 100)}%"></div>
+                    <span class="chart-value">${data.totalTime}ms</span>
+                </div>
+                <div class="chart-bar">
+                    <span class="chart-label">平均耗时:</span>
+                    <div class="chart-bar-fill" style="width: ${Math.min(data.avgTime * 1000, 100)}%"></div>
+                    <span class="chart-value">${data.avgTime}ms</span>
+                </div>
+                <div class="chart-bar">
+                    <span class="chart-label">处理能力:</span>
+                    <div class="chart-bar-fill" style="width: ${Math.min(data.throughput / 100, 100)}%"></div>
+                    <span class="chart-value">${data.throughput}/s</span>
+                </div>
+            `;
+        }
+        
+        // 初始化
+        log('🚀 基于包围盒的 LOD 自动配置演示已准备就绪！\\n');
+        log('选择上方的模板，然后点击测试按钮开始体验。\\n');
+    </script>
+</body>
+</html>
