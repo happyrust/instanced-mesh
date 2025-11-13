@@ -32,7 +32,7 @@ export class GLInstancedBufferAttribute extends GLBufferAttribute {
    * @param array The data array that holds the attribute values.
    * @param meshPerAttribute The number of meshes that share the same attribute data.
    */
-  constructor(gl: WebGL2RenderingContext, type: GLenum, itemSize: number, elementSize: 1 | 2 | 4, array: TypedArray, meshPerAttribute = 1) {
+  constructor(gl: WebGLRenderingContext | WebGL2RenderingContext, type: GLenum, itemSize: number, elementSize: 1 | 2 | 4, array: TypedArray, meshPerAttribute = 1) {
     const buffer = gl.createBuffer();
     super(buffer, type, itemSize, elementSize, array.length / itemSize);
 
@@ -54,11 +54,19 @@ export class GLInstancedBufferAttribute extends GLBufferAttribute {
   public update(renderer: WebGLRenderer, count: number): void {
     if (!this._needsUpdate || count === 0) return;
 
-    const gl = renderer.getContext();
+    const gl = renderer.getContext() as WebGLRenderingContext | WebGL2RenderingContext;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
 
     if (this.array === this._cacheArray) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.array, 0, count);
+      const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      if (isWebGL2) {
+        // WebGL2 signature supports srcOffset and length
+        (gl as WebGL2RenderingContext).bufferSubData(gl.ARRAY_BUFFER, 0, this.array, 0, count * this.itemSize);
+      } else {
+        // WebGL1 signature only supports (target, offset, data)
+        const sub = (this.array as any).subarray ? (this.array as any).subarray(0, count * this.itemSize) : this.array;
+        (gl as WebGLRenderingContext).bufferSubData(gl.ARRAY_BUFFER, 0, sub as unknown as ArrayBufferView);
+      }
     } else {
       gl.bufferData(gl.ARRAY_BUFFER, this.array, gl.DYNAMIC_DRAW);
       this._cacheArray = this.array;

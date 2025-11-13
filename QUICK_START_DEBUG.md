@@ -248,3 +248,13 @@ http://localhost:5173/examples/aios-prepack-loader.html?bundle=21491_18946_mm
 
 **提示**: 最有可能的原因是相机位置不对或场景尺度问题。instanced-5107 数据集使用 mm 单位，模型可能非常大，需要调整相机距离。
 
+
+
+
+
+
+
+
+
+
+

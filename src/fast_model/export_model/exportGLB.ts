@@ -15,15 +15,15 @@ export interface CollectGeometryOptions {
 const isGeometryLike = (object: Object3D): object is GeometryLikeObject => {
   const candidate = object as GeometryLikeObject;
   return Boolean(
-    candidate.geometry &&
-      (
-        (candidate as Mesh).isMesh ||
-        (candidate as Line).isLine ||
-        (candidate as LineSegments).isLineSegments ||
-        (candidate as LineLoop).isLineLoop ||
-        (candidate as Points).isPoints ||
-        (candidate as InstancedMesh).isInstancedMesh
-      ),
+    candidate.geometry
+    && (
+      (candidate as Mesh).isMesh
+      || (candidate as Line).isLine
+      || (candidate as LineSegments).isLineSegments
+      || (candidate as LineLoop).isLineLoop
+      || (candidate as Points).isPoints
+      || (candidate as InstancedMesh).isInstancedMesh
+    )
   );
 };
 
@@ -121,7 +121,7 @@ export async function exportObjectToGLB(root: Object3D, options: ExportGLBOption
           }
         },
         (error) => reject(error),
-        parseOptions,
+        parseOptions
       );
     });
   } finally {

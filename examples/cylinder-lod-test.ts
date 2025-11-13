@@ -13,7 +13,6 @@ import {
   Scene,
   Vector3
 } from 'three';
-import { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import { GLTF, GLTFLoader, OrbitControls } from 'three/examples/jsm/Addons.js';
 import { InstancedMesh2 } from '../src/index.js';
 
@@ -264,149 +263,10 @@ ground.position.y = buildingBBox.min.y - 0.5;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// GUI 控制面板
-const gui = new GUI();
-
-// 圆柱体控制
-const cylinderFolder = gui.addFolder('Cylinders');
-cylinderFolder.add(cylinders, 'instancesCount').name('Total Count').listen().disable();
-cylinderFolder.add(cylinders, 'count').name('Rendered').listen().disable();
-
-cylinderFolder.add(config, 'cylinderCount', config.minCylinderCount, config.maxCylinderCount, 100)
-  .name('Instance Count')
-  .onChange((value: number) => {
-    addCylinders(Math.floor(value));
-  });
-
-cylinderFolder.add(cylinders, 'perObjectFrustumCulled').name('Frustum Culling');
-cylinderFolder.add(cylinders, 'sortObjects').name('Sort Objects');
-cylinderFolder.add(cylinders, 'autoUpdateBVH').name('Auto Update BVH');
-
-// LOD 控制
-const lodFolder = gui.addFolder('LOD Settings');
-lodFolder.add(config, 'lodDistance1', 10, 200, 5)
-  .name('LOD1 Distance')
-  .onChange((value: number) => {
-    if (cylinders.LODinfo) {
-      cylinders.LODinfo.render.levels[1].distance = value;
-    }
-  });
-
-lodFolder.add(config, 'lodDistance2', 20, 400, 10)
-  .name('LOD2 Distance')
-  .onChange((value: number) => {
-    if (cylinders.LODinfo) {
-      cylinders.LODinfo.render.levels[2].distance = value;
-    }
-  });
-
-lodFolder.add(config, 'lodDistance3', 50, 600, 10)
-  .name('LOD3 Distance')
-  .onChange((value: number) => {
-    if (cylinders.LODinfo) {
-      cylinders.LODinfo.render.levels[3].distance = value;
-    }
-  });
-
-// 显示各 LOD 级别的渲染数量
-if (cylinders.LODinfo) {
-  const lod0Count = lodFolder.add(cylinders.LODinfo.render.levels[0].object, 'count')
-    .name('LOD0 (High) Count')
-    .listen()
-    .disable();
-  const lod1Count = lodFolder.add(cylinders.LODinfo.render.levels[1].object, 'count')
-    .name('LOD1 (Mid) Count')
-    .listen()
-    .disable();
-  const lod2Count = lodFolder.add(cylinders.LODinfo.render.levels[2].object, 'count')
-    .name('LOD2 (Low) Count')
-    .listen()
-    .disable();
-  const lod3Count = lodFolder.add(cylinders.LODinfo.render.levels[3].object, 'count')
-    .name('LOD3 (VeryLow) Count')
-    .listen()
-    .disable();
-}
-
-// 相机控制
-const cameraFolder = gui.addFolder('Camera');
-cameraFolder.add(camera.position, 'x', -500, 500, 10).name('Position X');
-cameraFolder.add(camera.position, 'y', 0, 500, 10).name('Position Y');
-cameraFolder.add(camera.position, 'z', -500, 500, 10).name('Position Z');
-cameraFolder.add(camera, 'far', 100, 3000, 100).name('Far Plane').onChange(() => {
-  camera.updateProjectionMatrix();
-});
-
-// 灯光控制
-const lightFolder = gui.addFolder('Lighting');
-lightFolder.add(ambientLight, 'intensity', 0, 2, 0.1).name('Ambient Intensity');
-lightFolder.add(directionalLight, 'intensity', 0, 2, 0.1).name('Directional Intensity');
-
-// 性能统计
-const statsFolder = gui.addFolder('Performance Stats');
-const stats = {
-  fps: 0,
-  frameTime: 0,
-  triangles: 0
-};
-
-statsFolder.add(stats, 'fps').name('FPS').listen().disable();
-statsFolder.add(stats, 'frameTime').name('Frame Time (ms)').listen().disable();
-statsFolder.add(stats, 'triangles').name('Triangles').listen().disable();
-
-// 动画循环 - 更新控制器和统计
-let lastTime = performance.now();
-let frames = 0;
-let fpsUpdateTime = 0;
-
-scene.on('animate', (e) => {
+// 动画循环 - 更新控制器
+scene.on('animate', () => {
   controls.update();
-
-  // 更新性能统计
-  const currentTime = performance.now();
-  const deltaTime = currentTime - lastTime;
-  lastTime = currentTime;
-
-  frames++;
-  fpsUpdateTime += deltaTime;
-
-  if (fpsUpdateTime >= 1000) { // 每秒更新一次
-    stats.fps = Math.round(frames * 1000 / fpsUpdateTime);
-    stats.frameTime = (fpsUpdateTime / frames).toFixed(2) as any;
-    frames = 0;
-    fpsUpdateTime = 0;
-  }
-
-  // 计算三角形数（近似）
-  const geo = cylinderGeoHigh;
-  if (geo.index) {
-    stats.triangles = Math.floor((geo.index.count / 3) * cylinders.count);
-  } else if (geo.attributes.position) {
-    stats.triangles = Math.floor((geo.attributes.position.count / 3) * cylinders.count);
-  }
 });
-
-// 添加辅助功能
-const actions = {
-  regenerateCylinders: () => {
-    addCylinders(config.cylinderCount);
-  },
-  toggleBuilding: () => {
-    buildingGroup.visible = !buildingGroup.visible;
-  },
-  resetCamera: () => {
-    camera.position.set(viewDistance * 0.7, viewDistance * 0.5, viewDistance * 0.7);
-    camera.lookAt(buildingCenter.x, buildingCenter.y + buildingSize.y / 2, buildingCenter.z);
-    controls.target.copy(buildingCenter);
-    controls.target.y += buildingSize.y / 2;
-    controls.update();
-  }
-};
-
-const actionsFolder = gui.addFolder('Actions');
-actionsFolder.add(actions, 'regenerateCylinders').name('🔄 Regenerate Cylinders');
-actionsFolder.add(actions, 'toggleBuilding').name('👁️ Toggle Building');
-actionsFolder.add(actions, 'resetCamera').name('📷 Reset Camera');
 
 // 提示信息
 console.log('');
@@ -415,6 +275,5 @@ console.log(`Building size: ${buildingSize.x.toFixed(1)} x ${buildingSize.y.toFi
 console.log(`Initial cylinders: ${config.cylinderCount}`);
 console.log('Controls:');
 console.log('  - Mouse: Rotate, Zoom, Pan');
-console.log('  - GUI: Adjust cylinder count, LOD distances');
-console.log('  - Watch LOD counts change as you move camera');
+console.log('  - Watch LOD changes as you move the camera');
 console.log('========================');

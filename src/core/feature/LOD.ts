@@ -126,11 +126,19 @@ declare module '../InstancedMesh2.js' {
      * @returns The current `InstancedMesh2` instance.
      */
     removeLOD(levelIndex: number, removeObject?: boolean): this;
+    /**
+     * Enables or disables LOD color debugging mode.
+     * When enabled, different LOD levels will be displayed with different colors for visual debugging.
+     * @param enabled Whether to enable LOD color debugging.
+     * @returns The current `InstancedMesh2` instance.
+     */
+    setLODColorDebug(enabled: boolean): this;
     /** @internal */ addLevel(renderList: LODRenderList, geometry: BufferGeometry, material: Material | Material[], distance: number, hysteresis: number): InstancedMesh2;
     /** @internal */ patchLevel(obj: InstancedMesh2): void;
     /** @internal */ updateLevel(renderList: LODRenderList, levelIndex: number, distance: number, hysteresis: number): this;
     /** @internal */ updateAllLevels(renderList: LODRenderList, distances: number[] | null, hysteresis?: number | number[]): this;
     /** @internal */ disposeLOD(object: InstancedMesh2);
+    /** @internal */ updateLODDebugColors(): void;
   }
 }
 
@@ -404,4 +412,59 @@ InstancedMesh2.prototype.patchLevel = function (obj: InstancedMesh2): void {
       return this._parentLOD.bindMatrix;
     }
   });
+};
+
+InstancedMesh2.prototype.setLODColorDebug = function (enabled: boolean): InstancedMesh2 {
+  this.lodColorDebug = enabled;
+  this.updateLODDebugColors();
+  return this;
+};
+
+InstancedMesh2.prototype.updateLODDebugColors = function (): void {
+  if (!this.LODinfo?.render?.levels) return;
+
+  const debugColors = [
+    0xff0000, // 红色 - LOD0 高细节
+    0xff9900, // 橙色 - LOD1 中细节
+    0xffff00, // 黄色 - LOD2 低细节
+    0x00ff00, // 绿色 - LOD3 极低细节
+    0x00ffff, // 青色 - LOD4
+    0xff00ff, // 紫色 - LOD5
+    0x0000ff, // 蓝色 - LOD6
+    0xffffff // 白色 - LOD7+
+  ];
+
+  const levels = this.LODinfo.render.levels;
+
+  for (let i = 0; i < levels.length; i++) {
+    const level = levels[i];
+    const object = level.object;
+
+    if (this.lodColorDebug) {
+      const debugColor = debugColors[i % debugColors.length];
+
+      if (!this._lodOriginalMaterials.has(object)) {
+        const original = object.material;
+        this._lodOriginalMaterials.set(object, original);
+        if (Array.isArray(original)) {
+          object.material = original.map((m) => m.clone());
+        } else {
+          object.material = original.clone();
+        }
+      }
+
+      const mats = Array.isArray(object.material) ? object.material : [object.material];
+      for (const mat of mats) {
+        const m: any = mat as any;
+        if (m.color) m.color.set(debugColor);
+        mat.needsUpdate = true;
+      }
+    } else {
+      const original = this._lodOriginalMaterials.get(object);
+      if (original) {
+        object.material = original as any;
+        this._lodOriginalMaterials.delete(object);
+      }
+    }
+  }
 };

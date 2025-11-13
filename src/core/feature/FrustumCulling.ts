@@ -39,8 +39,8 @@ declare module '../InstancedMesh2.js' {
     /** @internal */ linearCulling(camera: Camera): void;
 
     /** @internal */ frustumCullingLOD(LODrenderList: LODRenderList, camera: Camera, cameraLOD: Camera): void;
-    /** @internal */ BVHCullingLOD(LODrenderList: LODRenderList, indexes: Uint32Array[], sortObjects: boolean, camera: Camera, cameraLOD: Camera): void;
-    /** @internal */ linearCullingLOD(LODrenderList: LODRenderList, indexes: Uint32Array[], sortObjects: boolean, camera: Camera, cameraLOD: Camera): void;
+    /** @internal */ BVHCullingLOD(LODrenderList: LODRenderList, indexes: (Uint32Array | null)[], sortObjects: boolean, camera: Camera, cameraLOD: Camera): void;
+    /** @internal */ linearCullingLOD(LODrenderList: LODRenderList, indexes: (Uint32Array | null)[], sortObjects: boolean, camera: Camera, cameraLOD: Camera): void;
   }
 }
 
@@ -245,7 +245,7 @@ InstancedMesh2.prototype.frustumCullingLOD = function (LODrenderList: LODRenderL
   _cameraPos.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_invMatrixWorld);
   _cameraLODPos.setFromMatrixPosition(cameraLOD.matrixWorld).applyMatrix4(_invMatrixWorld);
 
-  const indexes = LODrenderList.levels.map((x) => x.object.instanceIndex.array) as Uint32Array[];
+  const indexes = LODrenderList.levels.map((x) => x.object.instanceIndex ? x.object.instanceIndex.array : null) as (Uint32Array | null)[];
 
   if (this.bvh) this.BVHCullingLOD(LODrenderList, indexes, sortObjects, camera, cameraLOD);
   else this.linearCullingLOD(LODrenderList, indexes, sortObjects, camera, cameraLOD);
@@ -270,7 +270,10 @@ InstancedMesh2.prototype.frustumCullingLOD = function (LODrenderList: LODRenderL
         levelDistance = levels[levelIndex + 1]?.distance ?? Infinity; // improve this condition and use for of instead
       }
 
-      indexes[levelIndex][count[levelIndex]++] = item.index;
+      const indexArray = indexes[levelIndex];
+      if (indexArray) {
+        indexArray[count[levelIndex]++] = item.index;
+      }
     }
 
     _renderList.reset();
@@ -306,14 +309,17 @@ InstancedMesh2.prototype.BVHCullingLOD = function (LODrenderList: LODRenderList,
         }
 
         if (!onFrustumEnter || onFrustumEnter(index, camera, cameraLOD, level)) {
-          indexes[level][count[level]++] = index;
+          const indexArray = indexes[level];
+          if (indexArray) {
+            indexArray[count[level]++] = index;
+          }
         }
       }
     });
   }
 };
 
-InstancedMesh2.prototype.linearCullingLOD = function (LODrenderList: LODRenderList, indexes: Uint32Array[], sortObjects: boolean, camera: Camera, cameraLOD: Camera) {
+InstancedMesh2.prototype.linearCullingLOD = function (LODrenderList: LODRenderList, indexes: (Uint32Array | null)[], sortObjects: boolean, camera: Camera, cameraLOD: Camera) {
   const { count, levels } = LODrenderList;
   if (!this.geometry.boundingSphere) this.geometry.computeBoundingSphere();
   const bSphere = this._geometry.boundingSphere;
@@ -346,7 +352,10 @@ InstancedMesh2.prototype.linearCullingLOD = function (LODrenderList: LODRenderLi
         const levelIndex = this.getObjectLODIndexForDistance(levels, distance);
 
         if (!onFrustumEnter || onFrustumEnter(i, camera, cameraLOD, levelIndex)) {
-          indexes[levelIndex][count[levelIndex]++] = i;
+          const indexArray = indexes[levelIndex];
+          if (indexArray) {
+            indexArray[count[levelIndex]++] = i;
+          }
         }
       }
     }

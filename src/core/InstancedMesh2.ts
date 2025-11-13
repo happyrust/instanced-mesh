@@ -145,6 +145,12 @@ export class InstancedMesh2<
    */
   public LODinfo: LODInfo<TData> = null;
   /**
+   * Flag indicating whether to enable LOD color debugging mode.
+   * When enabled, different LOD levels will be displayed with different colors for visual debugging.
+   * @default false
+   */
+  public lodColorDebug = false;
+  /**
    * Flag indicating whether to automatically perform frustum culling before rendering.
    * @default true
    */
@@ -192,6 +198,10 @@ export class InstancedMesh2<
   protected _currentMaterial: Material = null;
   protected _customProgramCacheKeyBase: () => string = null;
   protected _onBeforeCompileBase: (parameters: WebGLProgramParametersWithUniforms, renderer: WebGLRenderer) => void = null;
+  protected _propertiesGetBase: (obj: unknown) => unknown = null;
+  protected _propertiesGetMap = new WeakMap<Material, (obj: unknown) => unknown>();
+  protected _properties = new WeakMap<Material, unknown>();
+  /** @internal */ protected _lodOriginalMaterials: WeakMap<InstancedMesh2, Material | Material[]> = new WeakMap();
   protected _freeIds: number[] = [];
   protected _createEntities: boolean;
 
@@ -368,16 +378,29 @@ export class InstancedMesh2<
       return;
     }
 
-    const gl = this._renderer.getContext() as WebGL2RenderingContext;
+    const gl = this._renderer.getContext() as WebGLRenderingContext | WebGL2RenderingContext;
     const capacity = this._capacity;
-    const array = new Uint32Array(capacity);
+    const canUseUint32 = this.supportsUint32InstanceIndices(gl);
+    const array = canUseUint32 ? new Uint32Array(capacity) : new Uint16Array(capacity);
 
     for (let i = 0; i < capacity; i++) {
       array[i] = i;
     }
 
-    this.instanceIndex = new GLInstancedBufferAttribute(gl, gl.UNSIGNED_INT, 1, 4, array);
+    const indexType = canUseUint32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    this.instanceIndex = new GLInstancedBufferAttribute(gl, indexType, 1, 4, array);
     this._geometry.setAttribute('instanceIndex', this.instanceIndex as unknown as BufferAttribute);
+  }
+
+  protected supportsUint32InstanceIndices(
+    gl: WebGLRenderingContext | WebGL2RenderingContext
+  ): boolean {
+    const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined'
+      && gl instanceof WebGL2RenderingContext;
+    if (isWebGL2) {
+      return true;
+    }
+    return !!gl.getExtension('OES_element_index_uint');
   }
 
   protected initLastRenderInfo(): void {

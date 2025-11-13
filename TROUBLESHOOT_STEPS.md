@@ -233,3 +233,13 @@ cat instances_21491.json | jq "{colors: (.colors | length), names: (.names | len
 cat /tmp/instanced-5107-debug.txt
 ```
 
+
+
+
+
+
+
+
+
+
+

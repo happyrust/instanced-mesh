@@ -1,6 +1,6 @@
 /**
  * 示例：如何使用 FBXLoader 加载 FBX 文件并创建 InstancedMesh2
- * 
+ *
  * 使用说明：
  * 1. 确保已安装 three.js
  * 2. 将 FBX 文件放在 public 目录下
@@ -8,13 +8,13 @@
  */
 
 import { Asset, Main, PerspectiveCameraAuto } from '@three.ez/main';
-import { 
-  AmbientLight, 
-  DirectionalLight, 
-  Mesh, 
-  BufferGeometry, 
+import {
+  AmbientLight,
+  DirectionalLight,
+  Mesh,
+  BufferGeometry,
   Material,
-  Scene 
+  Scene
 } from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -37,7 +37,7 @@ async function loadFBXMethod1() {
   try {
     // 加载 FBX 文件
     const fbxObject = await Asset.load(FBXLoader, 'path/to/your/model.fbx');
-    
+
     // 查找第一个 Mesh
     let mesh: Mesh | null = null;
     fbxObject.traverse((child) => {
@@ -45,21 +45,21 @@ async function loadFBXMethod1() {
         mesh = child;
       }
     });
-    
+
     if (!mesh) {
       console.error('No Mesh found in FBX file');
       return;
     }
-    
+
     // 使用 createInstancedMesh2From 转换
     const instancedMesh = createInstancedMesh2From(
       mesh,
-      { 
+      {
         capacity: 1000,
-        createEntities: true  // 启用 Object3D 风格的 API
+        createEntities: true // 启用 Object3D 风格的 API
       }
     );
-    
+
     // 添加实例
     instancedMesh.addInstances(100, (obj, index) => {
       obj.position.set(
@@ -71,13 +71,13 @@ async function loadFBXMethod1() {
       obj.scale.setScalar(0.5 + Math.random() * 0.5);
       obj.updateMatrix();
     });
-    
+
     scene.add(instancedMesh);
-    
+
     // 设置相机位置
     camera.position.set(0, 10, 20);
     camera.lookAt(0, 0, 0);
-    
+
     console.log('FBX loaded successfully using Method 1');
   } catch (error) {
     console.error('Error loading FBX:', error);
@@ -88,19 +88,19 @@ async function loadFBXMethod1() {
 async function loadFBXMethod2() {
   try {
     const fbxObject = await Asset.load(FBXLoader, 'path/to/your/model.fbx');
-    
+
     const meshes: Mesh[] = [];
     fbxObject.traverse((child) => {
       if (child instanceof Mesh) {
         meshes.push(child);
       }
     });
-    
+
     if (meshes.length === 0) {
       console.error('No Mesh found in FBX file');
       return;
     }
-    
+
     // 为每个 Mesh 创建 InstancedMesh2
     meshes.forEach((mesh, meshIndex) => {
       const instancedMesh = new InstancedMesh2(
@@ -108,7 +108,7 @@ async function loadFBXMethod2() {
         mesh.material as Material | Material[],
         { capacity: 1000 }
       );
-      
+
       // 添加实例
       instancedMesh.addInstances(50, (obj, index) => {
         obj.position.set(
@@ -118,10 +118,10 @@ async function loadFBXMethod2() {
         );
         obj.updateMatrix();
       });
-      
+
       scene.add(instancedMesh);
     });
-    
+
     console.log('FBX loaded successfully using Method 2');
   } catch (error) {
     console.error('Error loading FBX:', error);
@@ -132,26 +132,26 @@ async function loadFBXMethod2() {
 async function loadAnimatedFBX() {
   try {
     const fbxObject = await Asset.load(FBXLoader, 'path/to/animated-model.fbx');
-    
+
     fbxObject.traverse((child) => {
       if (child instanceof Mesh && (child as any).isSkinnedMesh) {
         // 处理骨骼动画
         const skinnedMesh = child as any;
-        
+
         const instancedMesh = createInstancedMesh2From(
           skinnedMesh,
-          { 
+          {
             capacity: 1000,
             createEntities: true
           }
         );
-        
+
         // 如果 FBX 包含动画
         if (fbxObject.animations && fbxObject.animations.length > 0) {
           // 注意：InstancedMesh2 的骨骼动画需要手动管理
           // 参考 examples/skeleton.ts 中的实现
         }
-        
+
         // 添加实例
         instancedMesh.addInstances(100, (obj, index) => {
           obj.position.set(
@@ -161,11 +161,11 @@ async function loadAnimatedFBX() {
           );
           obj.updateMatrix();
         });
-        
+
         scene.add(instancedMesh);
       }
     });
-    
+
     console.log('Animated FBX loaded successfully');
   } catch (error) {
     console.error('Error loading animated FBX:', error);
@@ -185,14 +185,3 @@ controls.enableDamping = true;
 // loadAnimatedFBX();
 
 export { loadFBXMethod1, loadFBXMethod2, loadAnimatedFBX };
-
-
-
-
-
-
-
-
-
-
-

@@ -11,7 +11,7 @@ export class TextureArrayMaterial extends ShaderMaterial {
     #include <instanced_pars_vertex>
     #include <instanced_color_pars_vertex>
     varying vec2 vUv;
-    
+
     void main() {
         #include <instanced_vertex>
         #include <instanced_color_vertex>

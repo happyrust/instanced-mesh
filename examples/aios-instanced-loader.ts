@@ -1,6 +1,6 @@
 /**
  * AIOS Instanced Bundle Loader
- * 
+ *
  * 加载 AIOS gen-model 导出的 instanced-bundle 格式
  * 自动创建 InstancedMesh2 并应用 LOD
  */
@@ -69,22 +69,22 @@ class ColorScheme {
 
   // 预定义颜色（与 gen-model 的 ColorScheme 保持一致）
   private readonly PREDEFINED_COLORS: Record<string, number> = {
-    PIPE: 0x808080,    // 灰色
+    PIPE: 0x808080, // 灰色
     ELBO: 0x808080,
     TEE: 0x808080,
     REDU: 0x808080,
     FLANGE: 0xA0A0A0,
-    VALVE: 0xFF6B6B,   // 红色系
-    PUMP: 0x4ECDC4,    // 青色
+    VALVE: 0xFF6B6B, // 红色系
+    PUMP: 0x4ECDC4, // 青色
     EQUIP: 0x95E1D3,
     TANK: 0xF38181,
     COLUMN: 0xAA96DA,
-    TUBI: 0x808080,
+    TUBI: 0x808080
   };
 
   getColorForType(noun: string): Color {
     const upperNoun = noun.toUpperCase();
-    
+
     // 检查预定义颜色
     if (this.PREDEFINED_COLORS[upperNoun]) {
       return new Color(this.PREDEFINED_COLORS[upperNoun]);
@@ -94,7 +94,7 @@ class ColorScheme {
     if (!this.colorMap.has(upperNoun)) {
       this.colorMap.set(upperNoun, this.generateHashColor(upperNoun));
     }
-    
+
     return this.colorMap.get(upperNoun)!;
   }
 
@@ -103,11 +103,11 @@ class ColorScheme {
     for (let i = 0; i < str.length; i++) {
       hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
-    
+
     const h = (hash % 360 + 360) % 360;
     const s = 0.6;
     const l = 0.6;
-    
+
     return new Color().setHSL(h / 360, s, l);
   }
 }
@@ -120,14 +120,14 @@ class AiosInstancedBundleLoader {
   private gltfLoader: GLTFLoader;
   private verbose: boolean;
   private instancedMeshes: Map<string, InstancedMesh2> = new Map();
-  
+
   // 统计信息
   public stats = {
     totalArchetypes: 0,
     totalInstances: 0,
     loadedArchetypes: 0,
     loadedInstances: 0,
-    totalTriangles: 0,
+    totalTriangles: 0
   };
 
   constructor(scene: Scene, verbose: boolean = false) {
@@ -199,14 +199,14 @@ class AiosInstancedBundleLoader {
     // 加载 LOD0 几何体（基础几何）
     const lod0 = archetype.lod_levels[0];
     const lod0Url = baseUrl + lod0.geometry_url;
-    
+
     if (this.verbose) {
       console.log(`   加载 LOD0: ${lod0Url}`);
     }
 
     const baseGltf = await this.gltfLoader.loadAsync(lod0Url);
     const baseGeometry = this.extractGeometry(baseGltf.scene);
-    
+
     if (!baseGeometry) {
       console.warn(`   ⚠️  未找到几何体，跳过 archetype ${archetype.id}`);
       return;
@@ -217,7 +217,7 @@ class AiosInstancedBundleLoader {
     const baseMaterial = new MeshStandardMaterial({
       color,
       metalness: 0.3,
-      roughness: 0.7,
+      roughness: 0.7
     });
 
     // 创建 InstancedMesh2
@@ -226,7 +226,7 @@ class AiosInstancedBundleLoader {
       baseMaterial,
       {
         capacity: archetype.instance_count,
-        createEntities: false,
+        createEntities: false
       }
     );
 
@@ -277,7 +277,7 @@ class AiosInstancedBundleLoader {
 
     // 更新统计
     this.stats.loadedInstances += instancesData.instances.length;
-    
+
     // 计算三角形数
     if (baseGeometry.index) {
       this.stats.totalTriangles += (baseGeometry.index.count / 3) * instancesData.instances.length;
@@ -360,13 +360,13 @@ async function main() {
   const baseUrl = 'output/instanced-bundle/';
 
   console.log('开始加载 AIOS Instanced Bundle...');
-  
+
   try {
     await loader.load(manifestUrl, baseUrl);
 
     // 计算场景包围盒并设置相机
     const bbox = new Box3();
-    loader.getInstancedMeshes().forEach(mesh => {
+    loader.getInstancedMeshes().forEach((mesh) => {
       if (mesh.boundingBox) {
         bbox.union(mesh.boundingBox);
       } else {
@@ -412,7 +412,7 @@ async function main() {
 
     // GUI 控制面板
     const gui = new GUI();
-    
+
     // 统计信息
     const statsFolder = gui.addFolder('Statistics');
     statsFolder.add(loader.stats, 'loadedArchetypes').name('Archetypes').listen().disable();
@@ -424,7 +424,6 @@ async function main() {
     cameraFolder.add(camera.position, 'x', -2000, 2000).name('Position X');
     cameraFolder.add(camera.position, 'y', 0, 2000).name('Position Y');
     cameraFolder.add(camera.position, 'z', -2000, 2000).name('Position Z');
-
   } catch (error) {
     console.error('❌ 加载失败:', error);
   }
@@ -437,5 +436,3 @@ async function main() {
 
 // 启动应用
 main().catch(console.error);
-
-
