@@ -99,7 +99,8 @@ export class SmartLODConfigurator {
     );
 
     // 计算各级别距离，使用自适应的缩放因子
-    for (let i = 1; i < this.config.levels; i++) {
+    distances[0] = baseDistance; // ensure first LOD distance is set
+for (let i = 1; i < this.config.levels; i++) {
       let distance = baseDistance * Math.pow(adaptiveConfig.distanceFactor, i - 1);
 
       // 基于表面积的微调 - 表面积大的物体需要更远的切换距离

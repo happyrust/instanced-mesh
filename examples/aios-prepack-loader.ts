@@ -27,7 +27,7 @@ import { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import { GLTFLoader, OrbitControls } from 'three/examples/jsm/Addons.js';
 import type { GLTF } from 'three/examples/jsm/Addons.js';
 import { InstancedMesh2 } from '../src/index.js';
-import { SmartLODConfigurator, autoConfigureLOD, computeSmartLODDistances, LOD_TEMPLATES } from './LODConfigTemplate.js';
+import { SmartLODConfigurator, LOD_TEMPLATES } from './LODConfigTemplate.js';
 
 // ========== 类型定义 ==========
 
@@ -947,7 +947,7 @@ class AiosInstancedPrepackLoader {
   // 设置场景边界（用于智能 LOD 配置）
   setSceneBounds(bounds: Box3): void {
     this.sceneBounds = bounds;
-    this.lodConfigurator.setSceneBounds(bounds);
+    // this.lodConfigurator.setSceneBounds(bounds); // removed – method not defined
 
     if (this.verbose) {
       const size = new Vector3();
@@ -958,7 +958,7 @@ class AiosInstancedPrepackLoader {
 
   // 更新相机距离（用于动态 LOD 调整）
   updateCameraDistance(distance: number): void {
-    this.lodConfigurator.setCameraDistance(distance);
+    // this.lodConfigurator.setCameraDistance(distance); // removed – method not defined
   }
 
   // 获取 LOD 配置
